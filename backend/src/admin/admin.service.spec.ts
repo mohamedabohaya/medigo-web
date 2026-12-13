@@ -33,8 +33,12 @@ function fakeFirestore(docs: Record<string, FakeDoc>) {
   return { firestore: { db }, updates };
 }
 
+function fakeEmail() {
+  return { send: jest.fn().mockResolvedValue({ sent: false }) };
+}
+
 describe('AdminService', () => {
-  it('approves only the pending requests among the ids given, and upserts a DOCTOR user for each', async () => {
+  it('approves only the pending requests among the ids given, upserts a DOCTOR user, and emails each one', async () => {
     const docs = {
       req1: { status: 'pending', firebaseUid: 'uid-1', name: 'Dr One' },
       req2: { status: 'approved', firebaseUid: 'uid-2', name: 'Dr Two' },
@@ -42,8 +46,9 @@ describe('AdminService', () => {
     const { firestore, updates } = fakeFirestore(docs);
     const upsert = jest.fn().mockResolvedValue({});
     const prisma = { user: { upsert } } as any;
+    const email = fakeEmail();
 
-    const service = new AdminService(firestore as any, prisma);
+    const service = new AdminService(firestore as any, prisma, email as any);
     const result = await service.bulkApprove(['req1', 'req2', 'missing']);
 
     expect(result.processed).toEqual(['req1']);
@@ -61,16 +66,19 @@ describe('AdminService', () => {
     expect(updates).toHaveLength(1);
     expect(updates[0]).toMatchObject({ id: 'req1', status: 'approved' });
     expect(updates[0].reviewedAt).toBeDefined();
+    expect(email.send).toHaveBeenCalledTimes(1);
   });
 
-  it('does not touch Firestore or Postgres when nothing is eligible', async () => {
+  it('does not touch Firestore, Postgres, or email when nothing is eligible', async () => {
     const { firestore, updates } = fakeFirestore({
       req1: { status: 'rejected', firebaseUid: 'uid-1', name: 'Dr One' },
     });
     const upsert = jest.fn();
+    const email = fakeEmail();
     const service = new AdminService(
       firestore as any,
       { user: { upsert } } as any,
+      email as any,
     );
 
     const result = await service.bulkApprove(['req1']);
@@ -81,6 +89,7 @@ describe('AdminService', () => {
     ]);
     expect(upsert).not.toHaveBeenCalled();
     expect(updates).toEqual([]);
+    expect(email.send).not.toHaveBeenCalled();
   });
 
   it('skips a request whose user upsert fails, without marking it approved', async () => {
@@ -93,6 +102,7 @@ describe('AdminService', () => {
     const service = new AdminService(
       firestore as any,
       { user: { upsert } } as any,
+      fakeEmail() as any,
     );
     const result = await service.bulkApprove(['req1']);
 
@@ -111,6 +121,7 @@ describe('AdminService', () => {
     const service = new AdminService(
       firestore as any,
       { user: { upsert } } as any,
+      fakeEmail() as any,
     );
     const result = await service.bulkReject(['req1'], 'Missing license info');
 

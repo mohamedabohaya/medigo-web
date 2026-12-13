@@ -5,13 +5,17 @@ import {
 } from '@nestjs/common';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { ListAppointmentsDto } from './dto/list-appointments.dto';
 import { computeAppointmentFee } from './fee-calculator';
 
 @Injectable()
 export class AppointmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly email: EmailService,
+  ) {}
 
   // Booking + the computed-fee business process in one step: the
   // Transaction row is the stored output the spec's item 7 asks for.
@@ -23,7 +27,7 @@ export class AppointmentsService {
 
     const fee = computeAppointmentFee(Number(doctor.price));
 
-    return this.prisma.appointment.create({
+    const appointment = await this.prisma.appointment.create({
       data: {
         patientId,
         doctorId: dto.doctorId,
@@ -38,8 +42,19 @@ export class AppointmentsService {
         addressLandmark: dto.addressLandmark,
         transaction: { create: fee },
       },
-      include: { transaction: true },
+      include: { transaction: true, patient: true },
     });
+
+    // Fire-and-forget-ish, but awaited so failures are logged by
+    // EmailService rather than lost — a notification failure must never
+    // undo or fail the booking itself.
+    await this.email.send({
+      to: appointment.patient.email ?? '',
+      subject: 'MediGo booking confirmed',
+      html: `<p>Your appointment on ${appointment.scheduledAt.toDateString()} is confirmed. Total: ${fee.total}.</p>`,
+    });
+
+    return appointment;
   }
 
   async listForPatient(patientId: string, query: ListAppointmentsDto) {

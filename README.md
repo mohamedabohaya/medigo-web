@@ -109,7 +109,24 @@ doc for the full, safe steps (this never touches the original project's data).
   `bulk-reject` is the same shape with a reason instead.
 - `AdminService` has its own unit tests (a fake Firestore double, no
   emulator needed) covering the approve/reject/skip/failure paths.
+- `RatingsModule` — `POST /ratings` rates a completed, owned, not-yet-rated
+  appointment, then recomputes the doctor's `ratingAvg`/`ratingCount` from
+  every Rating row (mirrors the original app's running-average transaction).
+  Unit-tested with a mocked Prisma transaction.
+- `DashboardModule` — `GET /dashboard/doctor/me` (appointment counts by
+  status, total earnings, rating) and `GET /dashboard/admin` (patient/doctor/
+  appointment counts, total revenue, pending-request count from Firestore):
+  real aggregate queries, not a static list.
+- Both cloud integrations are real and working, not stubs:
+  - **Send/trigger** — `EmailService` (Resend's REST API via plain `fetch`,
+    no SDK) fires on booking confirmation and doctor approval. With no
+    `EMAIL_API_KEY` set it logs instead of sending, so everything else keeps
+    working without an email account.
+  - **Retrieve/use** — `GeocodingService` (OpenStreetMap Nominatim, **no
+    API key needed at all**) turns a doctor's clinic address into
+    `clinicLat`/`clinicLng` on profile create/update. Verified live against
+    the real Nominatim API during development.
 
 Still open: real login wiring (patients/doctors actually signing in — needs
-the real Firebase project), ratings, the two cloud integrations,
-dashboards, and deployment — per the implementation plan.
+the real Firebase project), responsive Flutter Web UI wiring to this API,
+and deployment — per the implementation plan.

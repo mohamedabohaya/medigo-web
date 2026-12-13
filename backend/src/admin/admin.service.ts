@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FirestoreService } from '../firebase/firestore.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../notifications/email.service';
 
 const DOCTOR_REQUESTS_COLLECTION = 'doctorRequests';
 
@@ -35,6 +36,7 @@ export class AdminService {
   constructor(
     private readonly firestore: FirestoreService,
     private readonly prisma: PrismaService,
+    private readonly email: EmailService,
   ) {}
 
   async listPendingDoctorRequests() {
@@ -90,6 +92,14 @@ export class AdminService {
         );
       }
       await batch.commit();
+
+      for (const { data } of approved) {
+        await this.email.send({
+          to: data.email ?? '',
+          subject: 'Your MediGo doctor application was approved',
+          html: '<p>You can now complete your clinic profile and start accepting bookings.</p>',
+        });
+      }
     }
 
     return { processed: approved.map((r) => r.id), skipped };

@@ -64,6 +64,11 @@ model DoctorProfile {
   clinicCity   String?
   clinicArea   String?
   clinicStreet String?
+  // Filled in from the clinic address via GeocodingService (Nominatim) —
+  // null until geocoding succeeds; the address fields above stay the
+  // source of truth either way.
+  clinicLat    Float?
+  clinicLng    Float?
 
   offersClinicVisit  Boolean @default(false)
   offersHomeVisit    Boolean @default(false)

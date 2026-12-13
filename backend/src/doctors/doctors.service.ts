@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { GeocodingService } from '../geocoding/geocoding.service';
 import { CreateDoctorProfileDto } from './dto/create-doctor-profile.dto';
 import { SearchDoctorsDto } from './dto/search-doctors.dto';
 import { UpdateDoctorProfileDto } from './dto/update-doctor-profile.dto';
@@ -18,7 +19,10 @@ const SERVICE_TYPE_FIELD = {
 
 @Injectable()
 export class DoctorsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly geocoding: GeocodingService,
+  ) {}
 
   async createOwnProfile(userId: string, dto: CreateDoctorProfileDto) {
     const existing = await this.prisma.doctorProfile.findUnique({
@@ -29,8 +33,9 @@ export class DoctorsService {
         'Doctor profile already exists for this user',
       );
     }
+    const coords = await this.geocodeClinicAddress(dto);
     return this.prisma.doctorProfile.create({
-      data: { userId, ...dto },
+      data: { userId, ...dto, ...coords },
     });
   }
 
@@ -41,10 +46,30 @@ export class DoctorsService {
     if (!profile) {
       throw new NotFoundException('No doctor profile to update yet');
     }
+    const coords = await this.geocodeClinicAddress(dto);
     return this.prisma.doctorProfile.update({
       where: { userId },
-      data: dto,
+      data: { ...dto, ...coords },
     });
+  }
+
+  // Re-geocodes only when at least one address field was actually sent —
+  // so an unrelated update (e.g. just the price) doesn't trigger a
+  // needless external call, and a partial update never clears the
+  // existing coordinates by omission.
+  private async geocodeClinicAddress(dto: {
+    clinicCity?: string;
+    clinicArea?: string;
+    clinicStreet?: string;
+  }) {
+    const parts = [dto.clinicStreet, dto.clinicArea, dto.clinicCity].filter(
+      Boolean,
+    );
+    if (parts.length === 0) return {};
+
+    const coords = await this.geocoding.geocode(parts.join(', '));
+    if (!coords) return {};
+    return { clinicLat: coords.lat, clinicLng: coords.lng };
   }
 
   async findById(id: string) {

@@ -9,6 +9,10 @@ import { AuthModule } from './auth/auth.module';
 import { DoctorsModule } from './doctors/doctors.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AdminModule } from './admin/admin.module';
+import { RatingsModule } from './ratings/ratings.module';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { GeocodingModule } from './geocoding/geocoding.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 
 @Module({
@@ -16,11 +20,15 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     FirebaseAdminModule,
+    NotificationsModule,
+    GeocodingModule,
     UsersModule,
     AuthModule,
     DoctorsModule,
     AppointmentsModule,
     AdminModule,
+    RatingsModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

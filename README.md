@@ -98,8 +98,18 @@ doc for the full, safe steps (this never touches the original project's data).
   owns the row before touching it.
 - `fee-calculator.ts` is a plain, independently unit-tested function — the
   computation itself has nothing to do with HTTP or the database.
+- `AdminModule` (`@Roles(Role.ADMIN)` on the whole controller) — the piece
+  the original app never actually had. `FirestoreService` is the only place
+  in the backend that touches Firestore (its `doctorRequests` collection).
+  `POST /admin/doctor-requests/bulk-approve` is the spec's required bulk
+  operation: one call approves many pending applications, upserting a
+  Postgres `User` (role `DOCTOR`) for each and marking each Firestore
+  document `approved` in one batch — a request that's missing or already
+  decided is reported back as skipped, not silently approved.
+  `bulk-reject` is the same shape with a reason instead.
+- `AdminService` has its own unit tests (a fake Firestore double, no
+  emulator needed) covering the approve/reject/skip/failure paths.
 
 Still open: real login wiring (patients/doctors actually signing in — needs
-the real Firebase project), ratings, the admin role + bulk doctor-approval
-(Firestore-backed), the two cloud integrations, dashboards, and
-deployment — per the implementation plan.
+the real Firebase project), ratings, the two cloud integrations,
+dashboards, and deployment — per the implementation plan.

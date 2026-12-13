@@ -10,7 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import type { App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { FIREBASE_ADMIN } from '../firebase/firebase-admin.module';
+import { FIREBASE_ADMIN } from '../firebase/firebase-admin.constants';
 import { UsersService } from '../users/users.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 

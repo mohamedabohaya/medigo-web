@@ -2,8 +2,10 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { cert, initializeApp, App } from 'firebase-admin/app';
 import * as fs from 'fs';
+import { FirestoreService } from './firestore.service';
+import { FIREBASE_ADMIN } from './firebase-admin.constants';
 
-export const FIREBASE_ADMIN = 'FIREBASE_ADMIN';
+export { FIREBASE_ADMIN };
 
 // Reads the Firebase Admin service-account key from
 // FIREBASE_SERVICE_ACCOUNT_PATH (see .env.example). If that file doesn't
@@ -33,7 +35,7 @@ const firebaseAdminProvider = {
 
 @Global()
 @Module({
-  providers: [firebaseAdminProvider],
-  exports: [FIREBASE_ADMIN],
+  providers: [firebaseAdminProvider, FirestoreService],
+  exports: [FIREBASE_ADMIN, FirestoreService],
 })
 export class FirebaseAdminModule {}

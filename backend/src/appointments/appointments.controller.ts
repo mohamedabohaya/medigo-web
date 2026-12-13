@@ -37,10 +37,10 @@ export class AppointmentsController {
     return this.appointmentsService.listForDoctorUser(req.user!.id, query);
   }
 
-  @Roles(Role.PATIENT)
+  @Roles(Role.PATIENT, Role.DOCTOR)
   @Patch(':id/cancel')
   cancel(@Req() req: Request, @Param('id') id: string) {
-    return this.appointmentsService.cancel(req.user!.id, id);
+    return this.appointmentsService.cancel(req.user!.id, req.user!.role, id);
   }
 
   @Roles(Role.DOCTOR)

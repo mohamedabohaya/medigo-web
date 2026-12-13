@@ -81,6 +81,15 @@ export class DoctorsService {
     return profile;
   }
 
+  async findByUserId(userId: string) {
+    const profile = await this.prisma.doctorProfile.findUnique({
+      where: { userId },
+      include: { user: { select: { name: true } } },
+    });
+    if (!profile) throw new NotFoundException('No doctor profile yet');
+    return profile;
+  }
+
   async search(query: SearchDoctorsDto) {
     const where: Prisma.DoctorProfileWhereInput = {};
     if (query.specialty) {

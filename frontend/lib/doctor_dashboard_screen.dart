@@ -1,13 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
+import 'auth_service.dart';
+import 'doctor_adapter.dart';
+import 'doctor_dashboard_adapter.dart';
 import 'main.dart';
 import 'doctor_profile_setup_screen.dart';
 import 'firebase_service.dart';
 import 'session_manager.dart';
-import 'login_screen.dart';
 import 'app_image_helper.dart';
 import 'doctor_appointment_details_screen.dart';
 
@@ -28,6 +27,9 @@ class DoctorDashboardScreen extends StatefulWidget {
 class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   int currentIndex = 0;
   Map<String, dynamic>? profile;
+  Map<String, dynamic>? dashboardStats;
+  Future<List<Map<String, dynamic>>>? appointmentsFuture;
+  Future<List<Map<String, dynamic>>>? questionsFuture;
   bool loading = true;
   String transactionFilter = '3';
 
@@ -40,18 +42,42 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     loadProfile();
   }
 
+  // Real data end to end: the signed-in doctor's own profile, aggregate
+  // dashboard stats, their bookings, and questions matching their
+  // specialty — all via the backend API, none of it Firestore streams.
   Future<void> loadProfile() async {
     setState(() => loading = true);
-    final data = await FirebaseService.getDoctorProfile(
-      doctorRequestId: widget.doctorRequestId,
-      phone: widget.phone,
-    );
+    try {
+      final data = await ApiClient.getOwnDoctorProfile();
+      if (!mounted) return;
+      setState(() {
+        profile = adaptDoctorProfile(data);
+        loading = false;
+      });
+      refreshAppointments();
+      refreshQuestions();
+      ApiClient.getDoctorDashboard().then((stats) {
+        if (mounted) setState(() => dashboardStats = stats);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        profile = null;
+        loading = false;
+      });
+    }
+  }
 
-    if (!mounted) return;
-    setState(() {
-      profile = data;
-      loading = false;
-    });
+  void refreshAppointments() {
+    appointmentsFuture = ApiClient.listMyAppointmentsAsDoctor()
+        .then(adaptAppointmentListForDoctor);
+    if (mounted) setState(() {});
+  }
+
+  void refreshQuestions() {
+    questionsFuture =
+        ApiClient.getDoctorQuestions().then(adaptQuestionListForDoctor);
+    if (mounted) setState(() {});
   }
 
   Future<void> logoutDoctor() async {
@@ -69,11 +95,11 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: (){
+              onPressed: () {
                 Navigator.pop(context, true);
-
-            },
-              child: const Text('تسجيل خروج', style: TextStyle(color: Colors.white)),
+              },
+              child: const Text('تسجيل خروج',
+                  style: TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -83,6 +109,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     if (confirm != true) return;
 
     await SessionManager.logoutDoctor();
+    await AuthService.signOut();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -90,7 +117,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         builder: (_) => HomeScreen(),
       ),
     );
-
   }
 
   @override
@@ -104,7 +130,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         appBar: AppBar(
           backgroundColor: Colors.blue,
           centerTitle: true,
-          title: Text(titles[currentIndex], style: const TextStyle(color: Colors.white)),
+          title: Text(titles[currentIndex],
+              style: const TextStyle(color: Colors.white)),
           iconTheme: const IconThemeData(color: Colors.white),
         ),
         body: loading
@@ -126,8 +153,10 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           unselectedItemColor: Colors.grey,
           onTap: (i) => setState(() => currentIndex = i),
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الصفحة الرئيسية'),
-            BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'معاملاتي'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.home), label: 'الصفحة الرئيسية'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.receipt_long), label: 'معاملاتي'),
             BottomNavigationBarItem(icon: Icon(Icons.person), label: 'بياناتي'),
           ],
         ),
@@ -198,7 +227,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(20)),
       child: Row(
         children: [
           CircleAvatar(
@@ -211,11 +241,14 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(doctorName, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(doctorName,
+                  style: const TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text(specialty.isEmpty ? 'طبيب' : specialty, style: TextStyle(color: Colors.grey.shade600)),
-              
+              Text(specialty.isEmpty ? 'طبيب' : specialty,
+                  style: TextStyle(color: Colors.grey.shade600)),
             ]),
           ),
           Container(
@@ -224,7 +257,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               color: Colors.green.shade50,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Text('مفعل', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+            child: const Text('مفعل',
+                style: TextStyle(
+                    color: Colors.green, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -232,44 +267,59 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   }
 
   Widget bookingsCountCard() {
-    final rating = ((profile?['ratingAvg'] ?? 0) as num).toDouble();
-    if (doctorId.isEmpty) {
-      return Row(children: [
-        Expanded(child: statCard('عدد الحجوزات', '0', Icons.calendar_month)),
-        const SizedBox(width: 10),
-        Expanded(child: statCard('التقييم', rating == 0 ? '-' : rating.toStringAsFixed(1), Icons.star)),
-      ]);
-    }
+    final stats = dashboardStats;
+    // Prisma's Decimal fields (ratingAvg, totalEarnings, price, ...)
+    // serialize as JSON strings, not numbers — parse defensively rather
+    // than casting.
+    final ratingRaw = stats?['ratingAvg'] ?? profile?['ratingAvg'] ?? 0;
+    final rating = double.tryParse(ratingRaw.toString()) ?? 0;
+    final byStatus = stats?['appointmentsByStatus'] as Map<String, dynamic>?;
+    final count = byStatus == null
+        ? 0
+        : byStatus.values.fold<int>(
+            0, (sum, v) => sum + (num.tryParse(v.toString()) ?? 0).toInt());
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseService.doctorAppointmentsById(doctorId),
-      builder: (context, snapshot) {
-        final count = snapshot.data?.docs.length ?? 0;
-        return Row(children: [
-          Expanded(child: statCard('عدد الحجوزات', count.toString(), Icons.calendar_month)),
-          const SizedBox(width: 10),
-          Expanded(child: statCard('التقييم', rating == 0 ? '-' : rating.toStringAsFixed(1), Icons.star)),
-        ]);
-      },
-    );
+    return Row(children: [
+      Expanded(
+        child: statCard(
+          'عدد الحجوزات',
+          stats == null ? '-' : count.toString(),
+          Icons.calendar_month,
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: statCard(
+          'التقييم',
+          rating == 0 ? '-' : rating.toStringAsFixed(1),
+          Icons.star,
+        ),
+      ),
+    ]);
   }
 
   Widget statCard(String title, String value, IconData icon) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
           Container(
             width: 46,
             height: 46,
-            decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(14)),
             child: Icon(icon, color: Colors.blue),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.bold)),
               Text(title, style: TextStyle(color: Colors.grey.shade600)),
             ]),
           ),
@@ -279,69 +329,58 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   }
 
   Widget appointmentsList({int? limit, DateTime? fromDate}) {
-    if (doctorId.isEmpty) return emptyHint('لا توجد حجوزات حتى الآن');
+    if (appointmentsFuture == null) return emptyHint('لا توجد حجوزات حتى الآن');
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseService.doctorAppointmentsById(doctorId),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: appointmentsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return smallLoader();
         }
+        if (snapshot.hasError) {
+          return emptyHint('تعذر تحميل الحجوزات.\n${snapshot.error}');
+        }
 
-        var docs = snapshot.data?.docs ?? [];
+        var items = snapshot.data ?? [];
         if (fromDate != null) {
-          docs = docs.where((doc) {
-            final created = doc.data()['createdAt'];
-            return created is Timestamp ? created.toDate().isAfter(fromDate) : true;
+          items = items.where((item) {
+            final created = item['createdAtDateTime'] as DateTime?;
+            return created == null || created.isAfter(fromDate);
           }).toList();
         }
-        docs.sort((a,b){
-          final at=a.data()['createdAt']; final bt=b.data()['createdAt'];
-          if(at is Timestamp && bt is Timestamp) return bt.compareTo(at);
-          return 0;
-        });
-        if (limit != null && docs.length > limit) docs = docs.take(limit).toList();
-        if (docs.isEmpty) return emptyHint('ستظهر هنا حجوزات المرضى معك عند توفرها.');
+        if (limit != null && items.length > limit) {
+          items = items.take(limit).toList();
+        }
+        if (items.isEmpty)
+          return emptyHint('ستظهر هنا حجوزات المرضى معك عند توفرها.');
 
-        return Column(
-          children: docs.map((d) {
-            final data = d.data();
-            return bookingCard({'id': d.id, ...data});
-          }).toList(),
-        );
+        return Column(children: items.map(bookingCard).toList());
       },
     );
   }
 
   Widget questionsList() {
-    if (doctorId.isEmpty) return emptyHint('لا توجد أسئلة حالياً');
+    if (questionsFuture == null) return emptyHint('لا توجد أسئلة حالياً');
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseService.questionsForDoctor(
-        doctorId: doctorId,
-        specialty: profile?['mainSpecialty']?.toString(),
-      ),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: questionsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return smallLoader();
         }
+        if (snapshot.hasError) {
+          return emptyHint('تعذر تحميل الأسئلة.\n${snapshot.error}');
+        }
 
-        final docs = (snapshot.data?.docs ?? []).where((d) {
-          final data = d.data();
-          final status = data['status']?.toString() ?? 'waiting';
-          final answeredBy = data['doctorId']?.toString() ?? '';
-          return status == 'waiting' || (status == 'answered' && answeredBy == doctorId);
-        }).toList();
-
-        if (docs.isEmpty) return emptyHint('لا توجد أسئلة حالياً.');
+        final items = snapshot.data ?? [];
+        if (items.isEmpty) return emptyHint('لا توجد أسئلة حالياً.');
 
         return Column(
-          children: docs.map((d) {
-            final data = d.data();
+          children: items.map((data) {
             return questionCard(
-              questionId: d.id,
+              questionId: data['id']?.toString() ?? '',
               patientName: data['patientName']?.toString() ?? 'مريض',
-              question: data['question']?.toString() ?? data['title']?.toString() ?? data['text']?.toString() ?? data['description']?.toString() ?? 'سؤال طبي',
+              question: data['question']?.toString() ?? 'سؤال طبي',
               answer: data['answer']?.toString() ?? '',
               status: data['status']?.toString() ?? 'waiting',
               questionData: data,
@@ -364,7 +403,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () async {
               await Navigator.push(
@@ -380,19 +420,27 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               loadProfile();
             },
             icon: const Icon(Icons.edit, color: Colors.white),
-            label: const Text('تعديل بياناتي', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            label: const Text('تعديل بياناتي',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ),
         const SizedBox(height: 12),
         infoTile('اسم العيادة / المركز', profile?['clinicName']),
         infoTile('التخصص الرئيسي', profile?['mainSpecialty']),
         infoTile('التخصصات الفرعية', profile?['subSpecialties']),
-        infoTile('سعر كشف زيارة العيادة', profile?['clinicVisitPrice'] ?? profile?['price']),
+        infoTile('سعر كشف زيارة العيادة',
+            profile?['clinicVisitPrice'] ?? profile?['price']),
         infoTile('سعر مكالمة الدكتور', profile?['phonePrice']),
         infoTile('سعر الزيارة المنزلية', profile?['homeVisitPrice']),
         infoTile('رقم بنك فلسطين', profile?['bankPalestineNumber']),
         infoTile('رقم Jawwal Pay', profile?['jawwalPayNumber']),
-        infoTile('مدة الانتظار', (profile?['waitingTime'] == null || profile!['waitingTime'].toString().isEmpty) ? null : '${profile?['waitingTime']} دقيقة'),
+        infoTile(
+            'مدة الانتظار',
+            (profile?['waitingTime'] == null ||
+                    profile!['waitingTime'].toString().isEmpty)
+                ? null
+                : '${profile?['waitingTime']} دقيقة'),
         infoTile('العنوان', profile?['fullAddress']),
         infoTile('نبذة عن الدكتور', profile?['about']),
         servicesTile(),
@@ -406,7 +454,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.red,
               side: const BorderSide(color: Colors.red),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: logoutDoctor,
             icon: const Icon(Icons.logout),
@@ -417,21 +466,25 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           ),
         ),
       ],
-
     );
   }
 
   Widget servicesTile() {
     final services = <String>[];
-    if (profile?['clinicVisit'] == true || profile?['clinicVisit'] == 1) services.add('زيارة عيادة');
-    if (profile?['homeVisit'] == true || profile?['homeVisit'] == 1) services.add('زيارة منزلية');
-    if (profile?['phoneCall'] == true || profile?['phoneCall'] == 1) services.add('مكالمة هاتفية');
-    return infoTile('الخدمات المتاحة', services.isEmpty ? 'لا يوجد' : services.join(' - '));
+    if (profile?['clinicVisit'] == true || profile?['clinicVisit'] == 1)
+      services.add('زيارة عيادة');
+    if (profile?['homeVisit'] == true || profile?['homeVisit'] == 1)
+      services.add('زيارة منزلية');
+    if (profile?['phoneCall'] == true || profile?['phoneCall'] == 1)
+      services.add('مكالمة هاتفية');
+    return infoTile(
+        'الخدمات المتاحة', services.isEmpty ? 'لا يوجد' : services.join(' - '));
   }
 
   Widget timesTile() {
     final times = profile?['availableTimes'];
-    if (times is! List || times.isEmpty) return infoTile('مواعيد التوفر', 'لم يتم الإدخال');
+    if (times is! List || times.isEmpty)
+      return infoTile('مواعيد التوفر', 'لم يتم الإدخال');
 
     final value = times.map((e) {
       final m = e as Map;
@@ -443,28 +496,38 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
   Widget imagesTile() {
     final imgs = profile?['clinicImages'];
-    if (imgs is! List || imgs.isEmpty) return infoTile('صور العيادة', 'لم يتم إضافة صور');
+    if (imgs is! List || imgs.isEmpty)
+      return infoTile('صور العيادة', 'لم يتم إضافة صور');
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('صور العيادة', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+          Text('صور العيادة',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: imgs.map((e) => GestureDetector(
-              onTap: () => AppImageHelper.showPreview(context, e.toString()),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(width: 86, height: 86, child: AppImageHelper.image(e.toString(), fit: BoxFit.cover)),
-              ),
-            )).toList(),
+            children: imgs
+                .map((e) => GestureDetector(
+                      onTap: () =>
+                          AppImageHelper.showPreview(context, e.toString()),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                            width: 86,
+                            height: 86,
+                            child: AppImageHelper.image(e.toString(),
+                                fit: BoxFit.cover)),
+                      ),
+                    ))
+                .toList(),
           ),
         ],
       ),
@@ -479,14 +542,16 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   Widget bookingCard(Map<String, dynamic> item) {
     final name = item['patientName']?.toString() ?? 'مريض';
     final type = item['serviceType']?.toString() ?? 'clinic';
-    final time = item['date']?.toString() ?? item['time']?.toString() ?? 'لم يحدد';
+    final time =
+        item['date']?.toString() ?? item['time']?.toString() ?? 'لم يحدد';
     final apptDate = item['appointmentDate']?.toString() ?? '';
     final status = item['status']?.toString() ?? 'booked';
-    final attachment = item['paymentAttachment']?.toString() ?? item['paymentImage']?.toString() ?? '';
+    final attachment = item['paymentAttachment']?.toString() ??
+        item['paymentImage']?.toString() ??
+        '';
     final attachmentType = item['paymentAttachmentType']?.toString() ?? '';
-    final locationText = type == 'home'
-        ? (item['patientAddress']?.toString() ?? '')
-        : '';
+    final locationText =
+        type == 'home' ? (item['patientAddress']?.toString() ?? '') : '';
 
     final icon = type == 'phone'
         ? Icons.phone_in_talk
@@ -500,109 +565,150 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             : 'زيارة عيادة';
 
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DoctorAppointmentDetailsScreen(
-            appointment: item,
-            doctorProfile: profile,
-          ),
-        ),
-      ),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        children: [
-          Row(
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DoctorAppointmentDetailsScreen(
+                appointment: item,
+                doctorProfile: profile,
+              ),
+            ),
+          );
+          refreshAppointments();
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+              color: Colors.white, borderRadius: BorderRadius.circular(16)),
+          child: Column(
             children: [
-              CircleAvatar(backgroundColor: Colors.blue.shade50, child: Icon(icon, color: Colors.blue)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text('$title • ${apptDate.isNotEmpty ? 'التاريخ: $apptDate • ' : ''}الموعد: $time', style: TextStyle(color: Colors.grey.shade600, height: 1.4)),
-                  if (locationText.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text('عنوان المريض: $locationText', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                  ],
-                ]),
+              Row(
+                children: [
+                  CircleAvatar(
+                      backgroundColor: Colors.blue.shade50,
+                      child: Icon(icon, color: Colors.blue)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          Text(
+                              '$title • ${apptDate.isNotEmpty ? 'التاريخ: $apptDate • ' : ''}الموعد: $time',
+                              style: TextStyle(
+                                  color: Colors.grey.shade600, height: 1.4)),
+                          if (locationText.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text('عنوان المريض: $locationText',
+                                style: TextStyle(
+                                    color: Colors.grey.shade600, fontSize: 12)),
+                          ],
+                        ]),
+                  ),
+                  Text(
+                    status == 'done'
+                        ? 'مكتمل'
+                        : status == 'cancelled'
+                            ? 'ملغي'
+                            : 'جاري',
+                    style: TextStyle(
+                      color: status == 'done'
+                          ? Colors.green
+                          : status == 'cancelled'
+                              ? Colors.red
+                              : Colors.blue,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                status == 'done' ? 'مكتمل' : status == 'cancelled' ? 'ملغي' : 'جاري',
-                style: TextStyle(
-                  color: status == 'done' ? Colors.green : status == 'cancelled' ? Colors.red : Colors.blue,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          if (attachment.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) => Dialog(
-                  child: Stack(
+              if (attachment.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => Dialog(
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: buildPaymentImage(attachment, attachmentType,
+                                fit: BoxFit.contain),
+                          ),
+                          Positioned(
+                            top: 4,
+                            left: 4,
+                            child: IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: buildPaymentImage(attachment, attachmentType, fit: BoxFit.contain),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                            width: 58,
+                            height: 58,
+                            child: buildPaymentImage(attachment, attachmentType,
+                                fit: BoxFit.cover)),
                       ),
-                      Positioned(
-                        top: 4,
-                        left: 4,
-                        child: IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ),
+                      const SizedBox(width: 10),
+                      const Text('تم إرفاق صورة الدفع',
+                          style: TextStyle(
+                              color: Colors.blue, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(width: 58, height: 58, child: buildPaymentImage(attachment, attachmentType, fit: BoxFit.cover)),
+              ],
+              if (status == 'booked') ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await ApiClient.markAppointmentDone(
+                          item['id'].toString());
+                      refreshAppointments();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('تم إنهاء الزيارة / الخدمة')),
+                      );
+                    },
+                    icon: const Icon(Icons.check_circle, color: Colors.green),
+                    label: const Text('تمت الزيارة / الخدمة',
+                        style: TextStyle(
+                            color: Colors.green, fontWeight: FontWeight.bold)),
                   ),
-                  const SizedBox(width: 10),
-                  const Text('تم إرفاق صورة الدفع', style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-          ],
-          if (status == 'booked') ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => FirebaseService.markAppointmentDone(item['id'].toString()),
-                icon: const Icon(Icons.check_circle, color: Colors.green),
-                label: const Text('تمت الزيارة / الخدمة', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    ));
+                ),
+              ],
+            ],
+          ),
+        ));
   }
-
 
   Future<void> showBookingDetails(Map<String, dynamic> item) async {
     final patientPhone = item['patientPhone']?.toString() ?? '';
     final patient = await FirebaseService.getUserByPhone(patientPhone);
     if (!mounted) return;
     final type = item['serviceType']?.toString() ?? 'clinic';
-    final attachment = item['paymentAttachment']?.toString() ?? item['paymentImage']?.toString() ?? '';
+    final attachment = item['paymentAttachment']?.toString() ??
+        item['paymentImage']?.toString() ??
+        '';
     final attachmentType = item['paymentAttachmentType']?.toString() ?? '';
-    final locationText = type == 'home'
-        ? (item['patientAddress']?.toString() ?? '')
-        : '';
+    final locationText =
+        type == 'home' ? (item['patientAddress']?.toString() ?? '') : '';
     showDialog(
       context: context,
       builder: (_) => Directionality(
@@ -615,35 +721,66 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 infoLine('اسم المريض', item['patientName'] ?? patient?['name']),
-                infoLine('العمر', item['patientAge'] ?? calcAge(patient?['birthdate'])),
+                infoLine('العمر',
+                    item['patientAge'] ?? calcAge(patient?['birthdate'])),
                 infoLine('النوع', item['patientGender'] ?? patient?['gender']),
                 infoLine('رقم الهاتف', formatPhoneForDisplay(patientPhone)),
-                infoLine('نوع الحجز', type == 'phone' ? 'مكالمة دكتور' : type == 'home' ? 'زيارة منزلية' : 'زيارة عيادة'),
+                infoLine(
+                    'نوع الحجز',
+                    type == 'phone'
+                        ? 'مكالمة دكتور'
+                        : type == 'home'
+                            ? 'زيارة منزلية'
+                            : 'زيارة عيادة'),
                 infoLine('تاريخ الحجز', item['appointmentDate'] ?? 'غير محدد'),
                 infoLine('موعد الحجز', item['date']),
-                infoLine('سعر الكشف', formatAmount(item['price'] ?? FirebaseService.servicePrice(profile ?? {}, item['serviceType']?.toString() ?? 'clinic'))),
-                if (type == 'home' && (item['patientAddress'] ?? '').toString().isNotEmpty) infoLine('عنوان المريض', item['patientAddress']),
+                infoLine(
+                    'سعر الكشف',
+                    formatAmount(item['price'] ??
+                        FirebaseService.servicePrice(profile ?? {},
+                            item['serviceType']?.toString() ?? 'clinic'))),
+                if (type == 'home' &&
+                    (item['patientAddress'] ?? '').toString().isNotEmpty)
+                  infoLine('عنوان المريض', item['patientAddress']),
                 if (attachment.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  const Text('صورة التحويل', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('صورة التحويل',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   GestureDetector(
                     onTap: () => showDialog(
                       context: context,
                       builder: (_) => Dialog(
                         child: Stack(children: [
-                          Padding(padding: const EdgeInsets.all(12), child: buildPaymentImage(attachment, attachmentType, fit: BoxFit.contain)),
-                          Positioned(top: 4, left: 4, child: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))),
+                          Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: buildPaymentImage(
+                                  attachment, attachmentType,
+                                  fit: BoxFit.contain)),
+                          Positioned(
+                              top: 4,
+                              left: 4,
+                              child: IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => Navigator.pop(context))),
                         ]),
                       ),
                     ),
-                    child: SizedBox(height: 110, width: double.infinity, child: buildPaymentImage(attachment, attachmentType, fit: BoxFit.contain)),
+                    child: SizedBox(
+                        height: 110,
+                        width: double.infinity,
+                        child: buildPaymentImage(attachment, attachmentType,
+                            fit: BoxFit.contain)),
                   ),
                 ]
               ],
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق'))],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إغلاق'))
+          ],
         ),
       ),
     );
@@ -656,10 +793,13 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     return '$cleaned شيكل';
   }
 
-  String formatPhoneForDisplay(String phone) => FirebaseService.formatPhoneForDisplay(phone);
+  String formatPhoneForDisplay(String phone) =>
+      FirebaseService.formatPhoneForDisplay(phone);
 
   Widget infoLine(String title, dynamic value) {
-    final text = value == null || value.toString().trim().isEmpty ? 'غير متوفر' : value.toString();
+    final text = value == null || value.toString().trim().isEmpty
+        ? 'غير متوفر'
+        : value.toString();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -674,9 +814,12 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
       final d = DateTime.parse(birthdate.toString());
       final now = DateTime.now();
       var age = now.year - d.year;
-      if (now.month < d.month || (now.month == d.month && now.day < d.day)) age--;
+      if (now.month < d.month || (now.month == d.month && now.day < d.day))
+        age--;
       return age.toString();
-    } catch (_) { return ''; }
+    } catch (_) {
+      return '';
+    }
   }
 
   Widget transactionsPage() {
@@ -698,10 +841,16 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Row(children: [
-            const Expanded(child: Text('معاملاتي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+            const Expanded(
+                child: Text('معاملاتي',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
             DropdownButton<String>(
               value: transactionFilter,
-              items: options.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+              items: options.entries
+                  .map((e) =>
+                      DropdownMenuItem(value: e.key, child: Text(e.value)))
+                  .toList(),
               onChanged: (v) => setState(() => transactionFilter = v ?? '3'),
             ),
           ]),
@@ -712,7 +861,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     );
   }
 
-  Widget buildPaymentImage(String value, String type, {BoxFit fit = BoxFit.cover}) {
+  Widget buildPaymentImage(String value, String type,
+      {BoxFit fit = BoxFit.cover}) {
     return AppImageHelper.image(value, fit: fit);
   }
 
@@ -727,13 +877,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(
           children: [
             const Icon(Icons.question_answer, color: Colors.blue),
             const SizedBox(width: 8),
-            Text(patientName, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(patientName,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 8),
@@ -743,7 +895,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                borderRadius: BorderRadius.circular(12)),
             child: Text('إجابتك: $answer', style: const TextStyle(height: 1.5)),
           ),
         ] else
@@ -758,7 +912,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     );
   }
 
-  Future<void> showAnswerDialog(String questionId, Map<String, dynamic> data) async {
+  Future<void> showAnswerDialog(
+      String questionId, Map<String, dynamic> data) async {
     final controller = TextEditingController();
 
     await showDialog(
@@ -794,11 +949,15 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء')),
             ElevatedButton(
               onPressed: () async {
                 if (controller.text.trim().isEmpty) return;
-                await FirebaseService.answerQuestion(questionId, controller.text.trim(), doctorId: doctorId, doctorName: doctorName);
+                await ApiClient.answerQuestion(
+                    questionId, controller.text.trim());
+                refreshQuestions();
                 if (mounted) Navigator.pop(context);
               },
               child: const Text('إرسال'),
@@ -810,17 +969,22 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   }
 
   Widget infoTile(String title, dynamic value) {
-    final text = value == null || value.toString().trim().isEmpty ? 'لم يتم الإدخال' : value.toString();
+    final text = value == null || value.toString().trim().isEmpty
+        ? 'لم يتم الإدخال'
+        : value.toString();
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+        Text(title,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
         const SizedBox(height: 6),
-        Text(text, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.5)),
+        Text(text,
+            style: const TextStyle(fontWeight: FontWeight.w600, height: 1.5)),
       ]),
     );
   }
@@ -828,14 +992,18 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   Widget emptyHint(String text) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-        child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600)),
       );
 
   Widget smallLoader() => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(16)),
         child: const Center(child: CircularProgressIndicator()),
       );
 }

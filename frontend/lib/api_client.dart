@@ -142,6 +142,79 @@ class ApiClient {
     return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
   }
 
+  /// GET /doctors/me — the signed-in doctor's own profile.
+  static Future<Map<String, dynamic>> getOwnDoctorProfile() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/doctors/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /appointments/doctor/me — the signed-in doctor's own bookings.
+  static Future<List<Map<String, dynamic>>> listMyAppointmentsAsDoctor({
+    int pageSize = 50,
+  }) async {
+    final uri = Uri.parse('$baseUrl/appointments/doctor/me')
+        .replace(queryParameters: {'pageSize': '$pageSize'});
+    final response = await http.get(uri, headers: await _authHeaders());
+    _checkOk(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return (body['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  /// PATCH /appointments/:id/done — doctor marks a visit complete.
+  static Future<void> markAppointmentDone(String id) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/appointments/$id/done'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+  }
+
+  /// PATCH /appointments/:id/cancel — either the patient or the treating
+  /// doctor may call this; the backend checks ownership against whichever
+  /// role the signed-in user actually has.
+  static Future<void> cancelAppointment(String id) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/appointments/$id/cancel'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+  }
+
+  /// GET /questions/doctor/me — questions matching the signed-in doctor's
+  /// specialty; any doctor of that specialty can see and answer them.
+  static Future<List<Map<String, dynamic>>> getDoctorQuestions() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/questions/doctor/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  /// POST /questions/:id/answer
+  static Future<void> answerQuestion(String id, String answer) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/questions/$id/answer'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({'answer': answer}),
+    );
+    _checkOk(response);
+  }
+
+  /// GET /dashboard/doctor/me — real aggregate indicators, not a static list.
+  static Future<Map<String, dynamic>> getDoctorDashboard() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/dashboard/doctor/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   static Future<Map<String, String>> _authHeaders(
       {bool contentType = false}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AppointmentStatus } from '@prisma/client';
+import { AppointmentStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../notifications/email.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -75,10 +75,21 @@ export class AppointmentsService {
     return this.paginate({ doctorId: doctor.id }, query);
   }
 
-  async cancel(patientId: string, appointmentId: string) {
-    const appointment = await this.findOwnedByPatient(patientId, appointmentId);
+  // Either the patient or the treating doctor may cancel.
+  async cancel(userId: string, role: Role, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { doctor: true },
+    });
+    if (!appointment) throw new NotFoundException('Appointment not found');
+
+    const owns =
+      (role === Role.PATIENT && appointment.patientId === userId) ||
+      (role === Role.DOCTOR && appointment.doctor.userId === userId);
+    if (!owns) throw new ForbiddenException('Not your appointment');
+
     return this.prisma.appointment.update({
-      where: { id: appointment.id },
+      where: { id: appointmentId },
       data: { status: AppointmentStatus.CANCELLED },
     });
   }
@@ -98,17 +109,6 @@ export class AppointmentsService {
     });
   }
 
-  private async findOwnedByPatient(patientId: string, appointmentId: string) {
-    const appointment = await this.prisma.appointment.findUnique({
-      where: { id: appointmentId },
-    });
-    if (!appointment) throw new NotFoundException('Appointment not found');
-    if (appointment.patientId !== patientId) {
-      throw new ForbiddenException('Not your appointment');
-    }
-    return appointment;
-  }
-
   private async paginate(
     where: { patientId?: string; doctorId?: string },
     query: ListAppointmentsDto,
@@ -122,7 +122,10 @@ export class AppointmentsService {
         orderBy: { scheduledAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { transaction: true },
+        include: {
+          transaction: true,
+          patient: { select: { name: true, phone: true } },
+        },
       }),
       this.prisma.appointment.count({ where }),
     ]);

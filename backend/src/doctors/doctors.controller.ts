@@ -28,6 +28,13 @@ export class DoctorsController {
     return this.doctorsService.search(query);
   }
 
+  // Must come before GET :id — otherwise "me" would be matched as an id.
+  @Roles(Role.DOCTOR)
+  @Get('me')
+  getOwnProfile(@Req() req: Request) {
+    return this.doctorsService.findByUserId(req.user!.id);
+  }
+
   @Public()
   @Get(':id')
   findOne(@Param('id') id: string) {

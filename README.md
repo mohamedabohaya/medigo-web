@@ -220,8 +220,40 @@ of an empty list.
     exercised the full round trip via the API — list-mine, list-for-doctor,
     a doctor answering it, and the already-answered case correctly
     rejected with 409.
+- **The doctor dashboard is wired to the real API**, all three tabs:
+  - Backend: `GET /doctors/me` (the signed-in doctor's own profile —
+    `me` has to be routed before `:id`, or it gets matched as an id);
+    the doctor-side appointment listing now includes the patient's
+    name; `PATCH /appointments/:id/cancel` now accepts either the
+    patient or the treating doctor, checking ownership against whichever
+    role actually made the call.
+  - Frontend: `lib/doctor_dashboard_adapter.dart` translates
+    Appointment/Question JSON into the legacy shapes
+    `doctor_dashboard_screen.dart` and
+    `doctor_appointment_details_screen.dart` already read (mirrors
+    `doctor_adapter.dart`'s approach). All three tabs — bookings
+    (`GET /appointments/doctor/me`), questions
+    (`GET /questions/doctor/me` + answer), and the summary stat cards
+    (`GET /dashboard/doctor/me`) — now call the real API instead of
+    Firestore streams; mark-done/cancel call the real endpoints too.
+  - **A real bug this caught**: Prisma's `Decimal` columns (`price`,
+    `ratingAvg`, `totalEarnings`, ...) serialize as JSON **strings**, not
+    numbers. Code that did `(value as num)` crashed live in the browser
+    the first time real data flowed through the rating stat card — fixed
+    by parsing defensively (`num.tryParse(value.toString())`) everywhere
+    a Decimal-backed field is read on the frontend.
+  - Verified live end to end, in order: registered a second test account
+    as a doctor, signed in with it (same login screen — Firebase
+    auth itself doesn't care about role), then temporarily pointed the
+    app's entry point at the dashboard to reach it (there's no doctor
+    sign-in UI yet — see "still open" below) and confirmed real data
+    throughout: profile, booking count, a live booking marked done (and
+    reflected in Postgres), and a live question answered (and reflected
+    in Firestore), then reverted the temporary entry-point change.
 
-Still open: wiring the "my questions" list screen and the doctor
-dashboard/admin UI to the API, responsive layouts for the remaining
-screens, doctor sign-up/approval end to end, and deployment — per the
-implementation plan.
+Still open: a real doctor sign-in/sign-up UI (today a doctor can only
+reach the dashboard the way it was just verified — there's no equivalent
+of `patient_auth_screen.dart` for doctors yet, and becoming a DOCTOR still
+requires the admin bulk-approve flow), the admin UI, responsive layouts
+for the remaining screens, doctor profile editing wired to the API, and
+deployment — per the implementation plan.

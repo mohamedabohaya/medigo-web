@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'auth_service.dart';
 import 'firebase_service.dart';
 import 'doctor_approved_screen.dart';
 import 'doctor_rejected_screen.dart';
@@ -16,6 +17,33 @@ class DoctorWaitingScreen extends StatefulWidget {
 
 class _DoctorWaitingScreenState extends State<DoctorWaitingScreen> {
   bool loading = false;
+
+  Future<void> logout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تسجيل الخروج'),
+          content: const Text('هل تريد تسجيل الخروج من هذا الحساب؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('تسجيل خروج')),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true) return;
+
+    await SessionManager.logoutDoctor();
+    await AuthService.signOut();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
 
   Future<void> refreshStatus() async {
     // No doctorId means we got here through the real Firebase sign-up
@@ -98,8 +126,16 @@ class _DoctorWaitingScreenState extends State<DoctorWaitingScreen> {
         appBar: AppBar(
           backgroundColor: Colors.blue,
           centerTitle: true,
+          automaticallyImplyLeading: false,
           title: const Text('انتظار الموافقة', style: TextStyle(color: Colors.white)),
           iconTheme: const IconThemeData(color: Colors.white),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'تسجيل الخروج',
+              onPressed: logout,
+            ),
+          ],
         ),
         body: CenteredContent(
           maxWidth: 520,

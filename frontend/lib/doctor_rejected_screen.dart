@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'auth_service.dart';
+import 'main.dart';
 import 'responsive.dart';
 import 'session_manager.dart';
 
@@ -77,14 +78,16 @@ class DoctorRejectedScreen extends StatelessWidget {
                   ),
                   onPressed: () async {
                     await SessionManager.logoutDoctor();
+                    await AuthService.signOut();
+                    if (!context.mounted) return;
                     Navigator.pushAndRemoveUntil(
                       context,
-                      MaterialPageRoute(builder: (_) => const PhoneScreen(fromDoctor: true)),
+                      MaterialPageRoute(builder: (_) => const HomeScreen()),
                       (route) => false,
                     );
                   },
                   child: const Text(
-                    'الرجوع إلى تسجيل الدخول',
+                    'تسجيل الخروج',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 17,

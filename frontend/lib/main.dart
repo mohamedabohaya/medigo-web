@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 
+import 'admin_screen.dart';
 import 'api_client.dart';
 import 'doctor_register_screen.dart';
 import 'firebase_service.dart';
@@ -50,7 +51,10 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, surface: Colors.white),
         useMaterial3: true,
       ),
-      routes: {'/main': (_) => const MainNavigation()},
+      routes: {
+        '/main': (_) => const MainNavigation(),
+        '/admin': (_) => const AdminScreen(),
+      },
       home: const SplashScreen(),
     );
   }

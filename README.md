@@ -251,9 +251,31 @@ of an empty list.
     reflected in Postgres), and a live question answered (and reflected
     in Firestore), then reverted the temporary entry-point change.
 
+- **The admin UI is wired to the real API.** The original app never had
+  an admin panel at all (see the analysis doc's compliance matrix) — the
+  backend's `AdminModule`/`DashboardModule` already existed from phase 1,
+  but with nothing to drive them from the browser.
+  - Frontend: `ApiClient.getAdminDashboard`/`getPendingDoctorRequests`/
+    `bulkApproveDoctorRequests`/`bulkRejectDoctorRequests`; a new
+    `admin_screen.dart` (stats grid, pending-requests list with
+    checkboxes, a reason dialog for rejection, pull-to-refresh) reached at
+    a new `/admin` named route in `main.dart` — on purpose with no link to
+    it from the patient/doctor UI, same as most real admin panels.
+  - Verified live end to end, through the actual UI: signed in as a
+    seeded admin account, navigated to `/admin`, confirmed the real stats
+    grid and two seeded pending Firestore `doctorRequests` render
+    correctly; rejected one with a reason (disappeared from the list,
+    pending count dropped, confirmed in Firestore: `status: 'rejected'`
+    with the reason stored); bulk-approved the other (doctor count
+    incremented, confirmed in Postgres: a new `User` row with
+    `role: DOCTOR` was created for that applicant's `firebaseUid`, and no
+    such row exists for the rejected applicant).
+
 Still open: a real doctor sign-in/sign-up UI (today a doctor can only
-reach the dashboard the way it was just verified — there's no equivalent
-of `patient_auth_screen.dart` for doctors yet, and becoming a DOCTOR still
-requires the admin bulk-approve flow), the admin UI, responsive layouts
+reach the dashboard the way it was verified in the phase above — there's
+no equivalent of `patient_auth_screen.dart` for doctors yet, and becoming
+a DOCTOR still requires the admin bulk-approve flow, after which a doctor
+still needs the existing `DoctorProfileSetupScreen` flow to fill in
+specialty/price/address before showing up in search), responsive layouts
 for the remaining screens, doctor profile editing wired to the API, and
 deployment — per the implementation plan.

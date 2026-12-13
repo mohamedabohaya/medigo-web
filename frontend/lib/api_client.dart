@@ -215,6 +215,57 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  /// GET /dashboard/admin — real aggregate indicators for the admin UI.
+  static Future<Map<String, dynamic>> getAdminDashboard() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/dashboard/admin'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /admin/doctor-requests — pending doctor applications from Firestore.
+  static Future<List<Map<String, dynamic>>> getPendingDoctorRequests() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/admin/doctor-requests'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  /// POST /admin/doctor-requests/bulk-approve — the spec's required bulk
+  /// operation: one call approves many pending applications at once.
+  static Future<Map<String, dynamic>> bulkApproveDoctorRequests(
+    List<String> requestIds,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/admin/doctor-requests/bulk-approve'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({'requestIds': requestIds}),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// POST /admin/doctor-requests/bulk-reject
+  static Future<Map<String, dynamic>> bulkRejectDoctorRequests(
+    List<String> requestIds, {
+    String? reason,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/admin/doctor-requests/bulk-reject'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({
+        'requestIds': requestIds,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   static Future<Map<String, String>> _authHeaders(
       {bool contentType = false}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();

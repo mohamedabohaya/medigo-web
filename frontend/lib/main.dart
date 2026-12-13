@@ -18,17 +18,18 @@ import 'navigation.dart';
 import 'patient_auth_screen.dart';
 import 'session_manager.dart';
 
-/// Shared by SplashScreen's startup check, DoctorAuthScreen (right after a
-/// real sign-in), and DoctorWaitingScreen's "refresh" button — the one
-/// place that turns "there's a signed-in Firebase user" into "which
-/// screen should they land on", for both roles the real API now backs.
-/// Returns null when nothing matched (e.g. an ADMIN, or the API being
-/// unreachable), so callers can fall back to their own legacy checks.
+/// Shared by SplashScreen's startup check, DoctorAuthScreen/PatientAuthScreen
+/// (right after a real sign-in), and DoctorWaitingScreen's "refresh" button —
+/// the one place that turns "there's a signed-in Firebase user" into "which
+/// screen should they land on", for every role the real API now backs.
+/// Returns null when nothing matched (e.g. the API being unreachable), so
+/// callers can fall back to their own legacy checks.
 Future<Widget?> resolveFirebaseSignedInDestination() async {
   if (FirebaseAuth.instance.currentUser == null) return null;
   try {
     final me = await ApiClient.getCurrentUser();
     if (me['role'] == 'PATIENT') return const MainNavigation();
+    if (me['role'] == 'ADMIN') return const AdminScreen();
     if (me['role'] == 'DOCTOR') {
       try {
         await ApiClient.getOwnDoctorProfile();

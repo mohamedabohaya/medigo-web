@@ -1,1 +1,8 @@
-{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"medigo-web-dev","configurations":{"web":"1:890545861255:web:45942feeae24693a727e22"}}}}}}
+{
+  "flutter": {"platforms": {"dart": {"lib/firebase_options.dart": {"projectId": "medigo-web-dev", "configurations": {"web": "1:890545861255:web:45942feeae24693a727e22"}}}}},
+  "hosting": {
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [{"source": "**", "destination": "/index.html"}]
+  }
+}

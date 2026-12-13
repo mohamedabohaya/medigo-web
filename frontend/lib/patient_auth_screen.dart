@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
+import 'main.dart';
 import 'navigation.dart';
 import 'responsive.dart';
 
@@ -43,16 +44,29 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
           password: passwordController.text,
           name: nameController.text.trim(),
         );
-      } else {
-        await AuthService.signIn(
-          email: emailController.text.trim(),
-          password: passwordController.text,
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const MainNavigation()),
+          (route) => false,
         );
+        return;
       }
+
+      // Signing in to an existing account — this screen is shared by every
+      // role (Firebase auth itself doesn't care), so resolve the real
+      // destination from the account's actual role instead of assuming
+      // PATIENT.
+      await AuthService.signIn(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+      if (!mounted) return;
+      final destination = await resolveFirebaseSignedInDestination() ?? const MainNavigation();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const MainNavigation()),
+        MaterialPageRoute(builder: (_) => destination),
         (route) => false,
       );
     } on FirebaseAuthException catch (e) {

@@ -1,0 +1,95 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { FieldValue } from 'firebase-admin/firestore';
+import { FirestoreService } from '../firebase/firestore.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { AnswerQuestionDto } from './dto/answer-question.dto';
+import { CreateQuestionDto } from './dto/create-question.dto';
+
+const QUESTIONS_COLLECTION = 'questions';
+
+// Ask-a-Doctor lives entirely in Firestore, per the proposed database
+// design: a one-off Q&A thread is variable-shape, written once and mostly
+// read back whole — exactly what doesn't need a relational schema.
+@Injectable()
+export class QuestionsService {
+  constructor(
+    private readonly firestore: FirestoreService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  async ask(patientId: string, patientName: string, dto: CreateQuestionDto) {
+    const doc = await this.firestore.db.collection(QUESTIONS_COLLECTION).add({
+      patientId,
+      patientName,
+      specialty: dto.specialty,
+      title: dto.title,
+      description: dto.description,
+      age: dto.age ?? null,
+      gender: dto.gender ?? null,
+      answer: null,
+      status: 'open',
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    const snap = await doc.get();
+    return { id: doc.id, ...snap.data() };
+  }
+
+  async listMine(patientId: string) {
+    const snapshot = await this.firestore.db
+      .collection(QUESTIONS_COLLECTION)
+      .where('patientId', '==', patientId)
+      .orderBy('createdAt', 'desc')
+      .get();
+    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
+  // Any doctor of the matching specialty can pick up and answer a
+  // question — patients ask a specialty, not a specific doctor (mirrors
+  // the original app's model).
+  async listForDoctorUser(doctorUserId: string) {
+    const doctor = await this.prisma.doctorProfile.findUnique({
+      where: { userId: doctorUserId },
+    });
+    if (!doctor) return [];
+
+    const snapshot = await this.firestore.db
+      .collection(QUESTIONS_COLLECTION)
+      .where('specialty', '==', doctor.specialty)
+      .orderBy('createdAt', 'desc')
+      .get();
+    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
+  async answer(
+    doctorUserId: string,
+    questionId: string,
+    dto: AnswerQuestionDto,
+  ) {
+    const doctor = await this.prisma.doctorProfile.findUnique({
+      where: { userId: doctorUserId },
+    });
+    if (!doctor) throw new NotFoundException('No doctor profile yet');
+
+    const ref = this.firestore.db
+      .collection(QUESTIONS_COLLECTION)
+      .doc(questionId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new NotFoundException('Question not found');
+    if (snap.data()?.status === 'answered') {
+      throw new ConflictException('This question has already been answered');
+    }
+
+    await ref.update({
+      answer: dto.answer,
+      status: 'answered',
+      answeredByDoctorId: doctor.id,
+      answeredAt: FieldValue.serverTimestamp(),
+    });
+    const updated = await ref.get();
+    return { id: ref.id, ...updated.data() };
+  }
+}

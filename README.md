@@ -201,7 +201,27 @@ of an empty list.
   → confirm → success screen — and confirmed in Postgres: the right
   patient, the right doctor, and the fee transaction (120 + 10% = 132)
   all correct.
+- **Ask a Doctor is wired to the real API**, both sides:
+  - Backend: a new `QuestionsModule` — `POST /questions` (ask),
+    `GET /questions/me` (patient's own, newest first), `GET
+    /questions/doctor/me` (any doctor of the matching specialty can pick
+    one up — patients ask a specialty, not a specific doctor), and `POST
+    /questions/:id/answer` (rejects with 409 if already answered). Lives
+    entirely in Firestore, per the proposed database design — a one-off,
+    variable-shape thread, not relational business data.
+  - Frontend: `ApiClient.askQuestion`/`getMyQuestions`; `ask_screen.dart`
+    calls the real endpoint instead of writing to Firestore directly.
+  - Needed two Firestore composite indexes (`patientId`+`createdAt`,
+    `specialty`+`createdAt` — Firestore requires one whenever an equality
+    filter is combined with an orderBy on a different field); both
+    created and live on `medigo-web-dev`.
+  - Verified live end to end: asked a real question through the actual
+    UI as the signed-in patient, confirmed it in Firestore directly, then
+    exercised the full round trip via the API — list-mine, list-for-doctor,
+    a doctor answering it, and the already-answered case correctly
+    rejected with 409.
 
-Still open: wiring the rest of the screens (ask-a-doctor, dashboards,
-admin UI) to the API and to responsive layouts, doctor sign-up/approval
-end to end, and deployment — per the implementation plan.
+Still open: wiring the "my questions" list screen and the doctor
+dashboard/admin UI to the API, responsive layouts for the remaining
+screens, doctor sign-up/approval end to end, and deployment — per the
+implementation plan.

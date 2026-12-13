@@ -29,7 +29,8 @@ class ApiClient {
       'pageSize': '$pageSize',
       'order': order,
       if (specialty != null && specialty.isNotEmpty) 'specialty': specialty,
-      if (serviceType != null && serviceType.isNotEmpty) 'serviceType': serviceType,
+      if (serviceType != null && serviceType.isNotEmpty)
+        'serviceType': serviceType,
       if (sort != null && sort.isNotEmpty) 'sort': sort,
     };
     final uri = Uri.parse('$baseUrl/doctors').replace(queryParameters: params);
@@ -105,7 +106,44 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  static Future<Map<String, String>> _authHeaders({bool contentType = false}) async {
+  /// POST /questions — "Ask a Doctor". Any doctor of the matching
+  /// specialty can later pick it up and answer (see QuestionsService on
+  /// the backend); it lives in Firestore, not Postgres — a one-off,
+  /// variable-shape thread, not relational business data.
+  static Future<Map<String, dynamic>> askQuestion({
+    required String specialty,
+    required String title,
+    required String description,
+    String? age,
+    String? gender,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/questions'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({
+        'specialty': specialty,
+        'title': title,
+        'description': description,
+        if (age != null) 'age': age,
+        if (gender != null) 'gender': gender,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /questions/me — the signed-in patient's own questions, newest first.
+  static Future<List<Map<String, dynamic>>> getMyQuestions() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/questions/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  static Future<Map<String, String>> _authHeaders(
+      {bool contentType = false}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     return {
       if (token != null) 'Authorization': 'Bearer $token',

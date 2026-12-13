@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'firebase_service.dart';
-import 'session_manager.dart';
+import 'api_client.dart';
 
 class AskDoctorScreen extends StatefulWidget {
   const AskDoctorScreen({super.key});
@@ -11,7 +10,6 @@ class AskDoctorScreen extends StatefulWidget {
 
 class _AskDoctorScreenState extends State<AskDoctorScreen> {
   String selectedSpecialty = "اختر التخصص";
-  String questionType = "لنفسي";
   String gender = "ذكر";
   bool loading = false;
 
@@ -43,28 +41,31 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       );
       return;
     }
 
     setState(() => loading = true);
-    final patientPhone = await SessionManager.getLoggedInPhone() ?? '';
-    final patient = patientPhone.isEmpty ? null : await FirebaseService.getUserByPhone(patientPhone);
 
-    await FirebaseService.addQuestion({
-      'specialty': selectedSpecialty,
-      'title': title.text.trim(),
-      'question': title.text.trim(),
-      'description': description.text.trim(),
-      'text': description.text.trim(),
-      'age': age.text.trim(),
-      'questionType': questionType,
-      'gender': gender,
-      'patientPhone': FirebaseService.normalizePhone(patientPhone),
-      'patientName': patient?['name'] ?? 'مريض',
-    });
+    try {
+      await ApiClient.askQuestion(
+        specialty: selectedSpecialty,
+        title: title.text.trim(),
+        description: description.text.trim(),
+        age: age.text.trim(),
+        gender: gender,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر إرسال السؤال، تأكد من تسجيل الدخول.\n$e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     setState(() => loading = false);
@@ -91,7 +92,8 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
-          title: const Text("اسأل دكتور", style: TextStyle(color: Colors.black)),
+          title:
+              const Text("اسأل دكتور", style: TextStyle(color: Colors.black)),
           centerTitle: true,
           iconTheme: const IconThemeData(color: Colors.black),
         ),
@@ -107,10 +109,13 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
                     value: selectedSpecialty,
                     isExpanded: true,
                     items: [
-                      const DropdownMenuItem(value: "اختر التخصص", child: Text("اختر التخصص")),
-                      ...specialties.map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      const DropdownMenuItem(
+                          value: "اختر التخصص", child: Text("اختر التخصص")),
+                      ...specialties.map(
+                          (e) => DropdownMenuItem(value: e, child: Text(e)))
                     ],
-                    onChanged: (value) => setState(() => selectedSpecialty = value!),
+                    onChanged: (value) =>
+                        setState(() => selectedSpecialty = value!),
                   ),
                 ),
               ),
@@ -127,10 +132,16 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
               inputField(controller: title, hint: "اكتب عنوان السؤال"),
               const SizedBox(height: 15),
               fieldLabel("وصف الحالة"),
-              inputField(controller: description, hint: "اشرح الأعراض...", maxLines: 4),
+              inputField(
+                  controller: description,
+                  hint: "اشرح الأعراض...",
+                  maxLines: 4),
               const SizedBox(height: 20),
               fieldLabel("العمر"),
-              inputField(controller: age, hint: "مثال: 21", keyboard: TextInputType.number),
+              inputField(
+                  controller: age,
+                  hint: "مثال: 21",
+                  keyboard: TextInputType.number),
               const SizedBox(height: 30),
               SizedBox(
                 width: double.infinity,
@@ -139,11 +150,17 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blue,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                   ),
                   child: loading
-                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : const Text("إرسال", style: TextStyle(fontSize: 16, color: Colors.white)),
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Text("إرسال",
+                          style: TextStyle(fontSize: 16, color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 20),
@@ -180,7 +197,8 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
   Widget containerBox({required Widget child}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(14)),
       child: child,
     );
   }
@@ -196,7 +214,8 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
           decoration: BoxDecoration(
             color: isSelected ? Colors.blue.shade100 : Colors.white,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSelected ? Colors.blue : Colors.grey.shade300),
+            border: Border.all(
+                color: isSelected ? Colors.blue : Colors.grey.shade300),
           ),
           child: Center(
             child: Text(

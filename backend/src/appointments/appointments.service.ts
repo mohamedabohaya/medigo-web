@@ -1,0 +1,117 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AppointmentStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { ListAppointmentsDto } from './dto/list-appointments.dto';
+import { computeAppointmentFee } from './fee-calculator';
+
+@Injectable()
+export class AppointmentsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Booking + the computed-fee business process in one step: the
+  // Transaction row is the stored output the spec's item 7 asks for.
+  async book(patientId: string, dto: CreateAppointmentDto) {
+    const doctor = await this.prisma.doctorProfile.findUnique({
+      where: { id: dto.doctorId },
+    });
+    if (!doctor) throw new NotFoundException('Doctor not found');
+
+    const fee = computeAppointmentFee(Number(doctor.price));
+
+    return this.prisma.appointment.create({
+      data: {
+        patientId,
+        doctorId: dto.doctorId,
+        serviceType: dto.serviceType,
+        scheduledAt: new Date(dto.scheduledAt),
+        addressCity: dto.addressCity,
+        addressArea: dto.addressArea,
+        addressStreet: dto.addressStreet,
+        addressBuilding: dto.addressBuilding,
+        addressFloor: dto.addressFloor,
+        addressApartment: dto.addressApartment,
+        addressLandmark: dto.addressLandmark,
+        transaction: { create: fee },
+      },
+      include: { transaction: true },
+    });
+  }
+
+  async listForPatient(patientId: string, query: ListAppointmentsDto) {
+    return this.paginate({ patientId }, query);
+  }
+
+  async listForDoctorUser(doctorUserId: string, query: ListAppointmentsDto) {
+    const doctor = await this.prisma.doctorProfile.findUnique({
+      where: { userId: doctorUserId },
+    });
+    if (!doctor)
+      return {
+        items: [],
+        total: 0,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
+    return this.paginate({ doctorId: doctor.id }, query);
+  }
+
+  async cancel(patientId: string, appointmentId: string) {
+    const appointment = await this.findOwnedByPatient(patientId, appointmentId);
+    return this.prisma.appointment.update({
+      where: { id: appointment.id },
+      data: { status: AppointmentStatus.CANCELLED },
+    });
+  }
+
+  async markDone(doctorUserId: string, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { doctor: true },
+    });
+    if (!appointment) throw new NotFoundException('Appointment not found');
+    if (appointment.doctor.userId !== doctorUserId) {
+      throw new ForbiddenException('Not your appointment');
+    }
+    return this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: { status: AppointmentStatus.DONE },
+    });
+  }
+
+  private async findOwnedByPatient(patientId: string, appointmentId: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+    if (!appointment) throw new NotFoundException('Appointment not found');
+    if (appointment.patientId !== patientId) {
+      throw new ForbiddenException('Not your appointment');
+    }
+    return appointment;
+  }
+
+  private async paginate(
+    where: { patientId?: string; doctorId?: string },
+    query: ListAppointmentsDto,
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 10;
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.appointment.findMany({
+        where,
+        orderBy: { scheduledAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { transaction: true },
+      }),
+      this.prisma.appointment.count({ where }),
+    ]);
+
+    return { items, total, page, pageSize };
+  }
+}

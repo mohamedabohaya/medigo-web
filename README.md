@@ -88,7 +88,18 @@ doc for the full, safe steps (this never touches the original project's data).
 - All of it builds, boots, and has a passing test suite (`npm test`) even
   without real Firebase credentials yet — protected routes correctly
   503 with a clear message instead of crashing the app.
+- `DoctorsModule` — public search (`GET /doctors`, real filter/sort/pagination
+  via Prisma `where`/`orderBy`/`skip`/`take`, not a client-side filter over
+  everything) and a doctor's own profile create/update.
+- `AppointmentsModule` — `POST /appointments` books a visit *and* computes +
+  stores a `Transaction` (consultation fee + 10% platform fee) in the same
+  write — the spec's "business process with computation, stored as output".
+  Plus list-own, cancel, and mark-done, each checking the caller actually
+  owns the row before touching it.
+- `fee-calculator.ts` is a plain, independently unit-tested function — the
+  computation itself has nothing to do with HTTP or the database.
 
-Still open: real login wiring (patients/doctors actually signing in),
-doctor/appointment/transaction modules, bulk admin approval, the two cloud
-integrations, dashboards, and deployment — per the implementation plan.
+Still open: real login wiring (patients/doctors actually signing in — needs
+the real Firebase project), ratings, the admin role + bulk doctor-approval
+(Firestore-backed), the two cloud integrations, dashboards, and
+deployment — per the implementation plan.

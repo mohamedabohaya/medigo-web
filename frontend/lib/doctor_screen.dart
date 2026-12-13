@@ -1,6 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import 'api_client.dart';
+import 'doctor_adapter.dart';
 import 'doctor_details_screen.dart';
 import 'firebase_service.dart';
 import 'app_image_helper.dart';
@@ -23,6 +24,21 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   final TextEditingController search = TextEditingController();
   final Set<String> selectedFilters = {};
   String searchText = '';
+  late Future<List<Map<String, dynamic>>> doctorsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    doctorsFuture = fetchDoctors();
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDoctors() async {
+    final result = await ApiClient.searchDoctors(
+      specialty: widget.specialty,
+      serviceType: widget.serviceType,
+    );
+    return adaptDoctorList(result['items'] as List<dynamic>);
+  }
 
   String get serviceTitle {
     if (widget.serviceType == 'home') return 'زيارة منزلية';
@@ -44,11 +60,6 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = FirebaseService.doctorsByServiceAndSpecialty(
-      serviceType: widget.serviceType,
-      specialty: widget.specialty,
-    );
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -84,15 +95,24 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: stream,
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: doctorsFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  var docs = snapshot.data?.docs ?? [];
-                  var doctors = docs.map((d) => {'id': d.id, ...d.data()}).where((d) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(
+                        'تعذر تحميل قائمة الأطباء، تأكد من تشغيل الخادم (API)\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.red.shade400),
+                      ),
+                    );
+                  }
+
+                  var doctors = (snapshot.data ?? []).where((d) {
                     if (searchText.isEmpty) return true;
                     final name = (d['name'] ?? d['fullName'] ?? '').toString();
                     return name.contains(searchText);

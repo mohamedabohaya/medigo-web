@@ -41,7 +41,9 @@ npx prisma migrate dev
 npm run start:dev
 ```
 
-The API listens on `http://localhost:3000`.
+The API listens on `http://localhost:3000`. Optionally seed one demo doctor
+so the frontend has something real to show without a Firebase signup flow:
+`npm run seed`.
 
 ### Firebase Admin SDK
 
@@ -62,6 +64,11 @@ Firebase config (`lib/firebase_options.dart`) is currently a placeholder.
 Replace it by running `flutterfire configure` against the new
 `medigo-web-dev` Firebase project — see the migration plan in the analysis
 doc for the full, safe steps (this never touches the original project's data).
+
+The doctor search screen already calls the real backend (`http://localhost:3000`
+by default — override with `--dart-define=API_BASE_URL=...`), so run the
+backend (and `npm run seed`) first if you want to see real doctors instead
+of an empty list.
 
 ## What's here
 
@@ -127,6 +134,23 @@ doc for the full, safe steps (this never touches the original project's data).
     `clinicLat`/`clinicLng` on profile create/update. Verified live against
     the real Nominatim API during development.
 
+**Phase 3 — frontend wired to the real API (started):**
+- `lib/api_client.dart` — the one place in Flutter that calls the backend
+  (`GET /doctors`, `GET /doctors/:id` so far). Per the proposed
+  architecture, this replaces talking to Firestore directly; base URL is
+  overridable with `--dart-define=API_BASE_URL=...` for later deployment.
+- `lib/doctor_adapter.dart` — translates the backend's `DoctorProfile` JSON
+  into the legacy field names (`mainSpecialty`, `fullAddress`, ...) the
+  existing screens already read, so `doctor_details_screen.dart`,
+  `confirm_screen.dart`, etc. keep working unmodified while only the data
+  *source* moves.
+- `doctor_screen.dart` now fetches from the real API instead of a Firestore
+  stream. Verified live in a browser with the backend running and a seeded
+  doctor: real PostgreSQL data (name, specialty, rating, address, price)
+  renders correctly, and tapping through to the details screen works with
+  no crashes.
+
 Still open: real login wiring (patients/doctors actually signing in — needs
-the real Firebase project), responsive Flutter Web UI wiring to this API,
-and deployment — per the implementation plan.
+the real Firebase project), wiring the rest of the screens (booking,
+ask-a-doctor, dashboards, admin UI) to the API, responsive layout, and
+deployment — per the implementation plan.

@@ -1,0 +1,133 @@
+// MediGo web — relational schema. Mirrors the "Proposed database design"
+// section of the analysis doc: structured, relational, transactional data
+// only. Flexible/variable-shape data (doctor applications, Q&A threads,
+// notifications, preferences) stays in Firestore, not here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum ServiceType {
+  CLINIC_VISIT
+  HOME_VISIT
+  PHONE_CONSULT
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  DONE
+  CANCELLED
+}
+
+// One row per person. Firebase Authentication stays the source of truth for
+// credentials — this table never stores a password, only the Firebase UID
+// to join against it.
+model User {
+  id          String   @id @default(uuid())
+  firebaseUid String   @unique
+  role        Role
+  name        String
+  phone       String?  @unique
+  email       String?  @unique
+  createdAt   DateTime @default(now())
+
+  doctorProfile      DoctorProfile?
+  appointmentsBooked Appointment[]  @relation("PatientAppointments")
+  ratingsGiven       Rating[]       @relation("PatientRatings")
+}
+
+// A doctor's approved profile — specialty, pricing, clinic address, and
+// which services they offer. Created only after an admin approves the
+// doctor's application (the application itself lives in Firestore's
+// `doctor_requests`, not here, since its shape varies by applicant).
+model DoctorProfile {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id])
+  specialty    String
+  subSpecialty String?
+  bio          String?
+  price        Decimal  @db.Decimal(10, 2)
+
+  clinicCity   String?
+  clinicArea   String?
+  clinicStreet String?
+
+  offersClinicVisit  Boolean @default(false)
+  offersHomeVisit    Boolean @default(false)
+  offersPhoneConsult Boolean @default(false)
+
+  ratingAvg   Decimal @default(0) @db.Decimal(3, 2)
+  ratingCount Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  appointments Appointment[] @relation("DoctorAppointments")
+  ratings      Rating[]      @relation("DoctorRatings")
+}
+
+// A booking: clinic visit, home visit, or phone consultation.
+// Home-visit address fields mirror the existing confirm_screen.dart fields.
+model Appointment {
+  id          String      @id @default(uuid())
+  patientId   String
+  patient     User        @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctorId    String
+  doctor      DoctorProfile @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  serviceType ServiceType
+  scheduledAt DateTime
+  status      AppointmentStatus @default(PENDING)
+
+  addressCity      String?
+  addressArea      String?
+  addressStreet     String?
+  addressBuilding  String?
+  addressFloor     String?
+  addressApartment String?
+  addressLandmark  String?
+
+  createdAt DateTime @default(now())
+
+  transaction Transaction?
+  rating      Rating?
+}
+
+// The computed business-process output (item 7 of the spec): consultation
+// fee + platform fee, computed once at booking confirmation and stored.
+model Transaction {
+  id              String      @id @default(uuid())
+  appointmentId   String      @unique
+  appointment     Appointment @relation(fields: [appointmentId], references: [id])
+  consultationFee Decimal     @db.Decimal(10, 2)
+  platformFee     Decimal     @db.Decimal(10, 2)
+  total           Decimal     @db.Decimal(10, 2)
+  createdAt       DateTime    @default(now())
+}
+
+// A patient's rating of a completed appointment. DoctorProfile.ratingAvg /
+// ratingCount are recomputed whenever a rating is added (mirrors the
+// transaction-based average in the existing firebase_service.dart).
+model Rating {
+  id            String      @id @default(uuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  patientId     String
+  patient       User        @relation("PatientRatings", fields: [patientId], references: [id])
+  doctorId      String
+  doctor        DoctorProfile @relation("DoctorRatings", fields: [doctorId], references: [id])
+  score         Int
+  comment       String?
+  createdAt     DateTime    @default(now())
+}

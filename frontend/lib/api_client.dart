@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 /// The one place in the Flutter app that calls the Node.js backend.
@@ -42,6 +43,39 @@ class ApiClient {
     final response = await http.get(Uri.parse('$baseUrl/doctors/$id'));
     _checkOk(response);
     return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// POST /users/register — called once, right after Firebase sign-up,
+  /// with the fresh ID token. Safe to call again (idempotent server-side).
+  static Future<Map<String, dynamic>> registerUser({
+    required String name,
+    String? phone,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/users/register'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({'name': name, if (phone != null) 'phone': phone}),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /users/me — the signed-in user's own Postgres row (id, role, ...).
+  static Future<Map<String, dynamic>> getCurrentUser() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/users/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, String>> _authHeaders({bool contentType = false}) async {
+    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    return {
+      if (token != null) 'Authorization': 'Bearer $token',
+      if (contentType) 'Content-Type': 'application/json',
+    };
   }
 
   static void _checkOk(http.Response response) {

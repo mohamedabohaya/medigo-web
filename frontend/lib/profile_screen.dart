@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'auth_service.dart';
 import 'firebase_service.dart';
 import 'main.dart';
 import 'session_manager.dart';
@@ -67,6 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> logout() async {
     await SessionManager.logout();
+    await AuthService.signOut();
 
     if (!mounted) return;
 

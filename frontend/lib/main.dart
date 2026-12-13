@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 
+import 'api_client.dart';
 import 'doctor_register_screen.dart';
 import 'firebase_service.dart';
 import 'doctor_profile_setup_screen.dart';
@@ -12,6 +14,7 @@ import 'doctor_approved_screen.dart';
 import 'doctor_waiting_screen.dart';
 import 'login_screen.dart';
 import 'navigation.dart';
+import 'patient_auth_screen.dart';
 import 'session_manager.dart';
 
 Future<void> main() async {
@@ -139,6 +142,19 @@ class _AnimationScreenState extends State<AnimationScreen>
   }
 
   Future<Widget> _getStartScreen() async {
+    // Real Firebase session first (patients only so far — see
+    // patient_auth_screen.dart). A signed-in Firebase account with no
+    // matching Postgres row (e.g. the register call never completed)
+    // falls through to the legacy checks below rather than getting stuck.
+    if (FirebaseAuth.instance.currentUser != null) {
+      try {
+        final me = await ApiClient.getCurrentUser();
+        if (me['role'] == 'PATIENT') return const MainNavigation();
+      } catch (_) {
+        // Not registered yet, or the API isn't reachable — fall through.
+      }
+    }
+
     final savedDoctorPhone = await SessionManager.getLoggedInDoctorPhone();
     final savedDoctorRequestId = await SessionManager.getLoggedInDoctorRequestId();
 
@@ -304,7 +320,7 @@ class HomeScreen extends StatelessWidget {
                       onPressed: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const PhoneScreen(fromDoctor: false,)),
+                          MaterialPageRoute(builder: (_) => const PatientAuthScreen()),
                         );
                       },
                       style: OutlinedButton.styleFrom(

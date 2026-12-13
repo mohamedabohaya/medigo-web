@@ -176,8 +176,23 @@ of an empty list.
   reads cleanly at all three.
 - `doctor_screen.dart`'s list is now centered with a max width on wide
   screens instead of stretching edge-to-edge.
+- **Real patient authentication**, replacing the hardcoded "1234" OTP:
+  - Backend: `FirebaseTokenService` (shared token verification), and
+    `POST /users/register` — `@Public()` because a brand-new Firebase
+    account has no Postgres row yet, but it still verifies the token
+    itself. Idempotent: calling it again just returns the existing user.
+  - Frontend: `lib/auth_service.dart` wraps Firebase email/password
+    sign-up/sign-in/sign-out and calls the register endpoint right after
+    sign-up; `lib/patient_auth_screen.dart` is the real login/register UI
+    (replacing `PhoneScreen`/`OTPScreen` for patients — doctor sign-up is
+    unchanged, still a separate, not-yet-migrated flow); `main.dart`'s
+    startup check now looks for a real Firebase session first.
+  - Verified live, through the actual UI, in order: register a brand-new
+    account → reload the page (session persists, skips straight past the
+    login screen) → log out (returns to the role-choice screen) → reload
+    again (stays logged out) → log back in with the same email/password.
+    Every step confirmed against the real `medigo-web-dev` project.
 
-Still open: real login wiring (patients/doctors actually signing in — needs
-the real Firebase project), wiring the rest of the screens (booking,
-ask-a-doctor, dashboards, admin UI) to the API and to responsive layouts,
-and deployment — per the implementation plan.
+Still open: wiring the rest of the screens (booking, ask-a-doctor,
+dashboards, admin UI) to the API and to responsive layouts, doctor
+sign-up/approval end to end, and deployment — per the implementation plan.

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { cert, initializeApp, App } from 'firebase-admin/app';
 import * as fs from 'fs';
 import { FirestoreService } from './firestore.service';
+import { FirebaseTokenService } from './firebase-token.service';
 import { FIREBASE_ADMIN } from './firebase-admin.constants';
 
 export { FIREBASE_ADMIN };
@@ -35,7 +36,7 @@ const firebaseAdminProvider = {
 
 @Global()
 @Module({
-  providers: [firebaseAdminProvider, FirestoreService],
-  exports: [FIREBASE_ADMIN, FirestoreService],
+  providers: [firebaseAdminProvider, FirestoreService, FirebaseTokenService],
+  exports: [FIREBASE_ADMIN, FirestoreService, FirebaseTokenService],
 })
 export class FirebaseAdminModule {}

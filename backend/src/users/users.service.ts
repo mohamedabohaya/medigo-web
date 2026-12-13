@@ -25,4 +25,20 @@ export class UsersService {
       data: { role: Role.PATIENT, ...params },
     });
   }
+
+  // The frontend calls this right after Firebase sign-up, with the fresh
+  // ID token — see UsersController.register. Idempotent: a repeat call
+  // (e.g. the app retrying after a dropped connection) just returns the
+  // existing row instead of erroring, since there is nothing unsafe about
+  // "registering" twice.
+  async registerSelf(params: {
+    firebaseUid: string;
+    email?: string;
+    name: string;
+    phone?: string;
+  }) {
+    const existing = await this.findByFirebaseUid(params.firebaseUid);
+    if (existing) return existing;
+    return this.createForFirebaseUser(params);
+  }
 }

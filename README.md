@@ -7,8 +7,19 @@ live in the shared analysis doc (ask whoever ran phase 0 for the link).
 
 **This repo is a separate, from-scratch project.** The original MediGo
 mobile app and its Firebase project are untouched — this is a new codebase
-and a new Firebase project (`medigo-web-dev`, not the original graduation
-project).
+and a new Firebase project, `medigo-web-dev` (not the original
+`medigo-graduation-project`).
+
+**Firebase project status: live.** `medigo-web-dev` exists, with Firestore
+(region `eur3`) and Email/Password Authentication both enabled, a Flutter
+Web app registered, and a backend service-account key generated. Verified
+end to end: a real Firebase sign-up → real ID token → `FirebaseAuthGuard`
+→ Postgres user lookup → role check → booking → computed fee, all working
+together against the real project. Each teammate still needs their own
+copy of `backend/firebase-service-account.json` (see below — it's
+gitignored, generate your own or ask for a copy) and to run
+`flutterfire configure --project=medigo-web-dev --platforms=web` once in
+`frontend/` (already done and committed for this checkout).
 
 ## Structure
 
@@ -47,8 +58,14 @@ so the frontend has something real to show without a Firebase signup flow:
 
 ### Firebase Admin SDK
 
-1. In the **new, separate** `medigo-web-dev` Firebase project (never the original MediGo project): Project settings → Service accounts → Generate new private key.
-2. Save the downloaded JSON as `backend/firebase-service-account.json` (gitignored — never commit it).
+The project already exists (see "Firebase project status" above) — each
+teammate just needs their own key:
+
+1. Open the **`medigo-web-dev`** Firebase project (never the original
+   `medigo-graduation-project`): Project settings → Service accounts →
+   Generate new private key.
+2. Save the downloaded JSON as `backend/firebase-service-account.json`
+   (gitignored — never commit it).
 
 ## Frontend setup
 
@@ -60,10 +77,9 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Firebase config (`lib/firebase_options.dart`) is currently a placeholder.
-Replace it by running `flutterfire configure` against the new
-`medigo-web-dev` Firebase project — see the migration plan in the analysis
-doc for the full, safe steps (this never touches the original project's data).
+Firebase config (`lib/firebase_options.dart`) is already configured for
+the real `medigo-web-dev` project (regenerated via `flutterfire configure`
+and committed) — nothing to do here unless you need to reconfigure it.
 
 The doctor search screen already calls the real backend (`http://localhost:3000`
 by default — override with `--dart-define=API_BASE_URL=...`), so run the

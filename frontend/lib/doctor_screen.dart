@@ -5,6 +5,7 @@ import 'doctor_adapter.dart';
 import 'doctor_details_screen.dart';
 import 'firebase_service.dart';
 import 'app_image_helper.dart';
+import 'responsive.dart';
 
 class DoctorsScreen extends StatefulWidget {
   final String specialty;
@@ -70,97 +71,115 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           centerTitle: true,
           title: Text('${widget.specialty} - $serviceTitle'),
         ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: TextField(
-                controller: search,
-                onChanged: (v) => setState(() => searchText = v.trim()),
-                decoration: InputDecoration(
-                  hintText: 'ابحث باسم الدكتور',
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
+        body: CenteredContent(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: TextField(
+                  controller: search,
+                  onChanged: (v) => setState(() => searchText = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث باسم الدكتور',
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: filtersSelector(),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: doctorsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'تعذر تحميل قائمة الأطباء، تأكد من تشغيل الخادم (API)\n${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.red.shade400),
-                      ),
-                    );
-                  }
-
-                  var doctors = (snapshot.data ?? []).where((d) {
-                    if (searchText.isEmpty) return true;
-                    final name = (d['name'] ?? d['fullName'] ?? '').toString();
-                    return name.contains(searchText);
-                  }).toList();
-
-                  doctors.sort((a, b) {
-                    num parseNum(dynamic v) => num.tryParse(v?.toString() ?? '') ?? 0;
-
-                    int compareBy(String filter) {
-                      if (filter == 'price_low') return parseNum(FirebaseService.servicePrice(a, widget.serviceType)).compareTo(parseNum(FirebaseService.servicePrice(b, widget.serviceType)));
-                      if (filter == 'price_high') return parseNum(FirebaseService.servicePrice(b, widget.serviceType)).compareTo(parseNum(FirebaseService.servicePrice(a, widget.serviceType)));
-                      if (filter == 'waiting_low') return parseNum(a['waitingTime']).compareTo(parseNum(b['waitingTime']));
-                      if (filter == 'rating') return ((b['ratingAvg'] ?? 0) as num).compareTo((a['ratingAvg'] ?? 0) as num);
-                      return 0;
-                    }
-
-                    final order = selectedFilters.isEmpty
-                        ? ['rating']
-                        : ['rating', 'price_low', 'price_high', 'waiting_low'].where(selectedFilters.contains).toList();
-
-                    for (final f in order) {
-                      final r = compareBy(f);
-                      if (r != 0) return r;
-                    }
-                    return 0;
-                  });
-
-                  if (doctors.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'لا يوجد أطباء متاحين في هذا التخصص حالياً',
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: doctors.length,
-                    itemBuilder: (context, index) {
-                      final d = doctors[index];
-                      return doctorCard(d);
-                    },
-                  );
-                },
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: filtersSelector(),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Expanded(
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: doctorsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'تعذر تحميل قائمة الأطباء، تأكد من تشغيل الخادم (API)\n${snapshot.error}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.red.shade400),
+                        ),
+                      );
+                    }
+
+                    var doctors = (snapshot.data ?? []).where((d) {
+                      if (searchText.isEmpty) return true;
+                      final name =
+                          (d['name'] ?? d['fullName'] ?? '').toString();
+                      return name.contains(searchText);
+                    }).toList();
+
+                    doctors.sort((a, b) {
+                      num parseNum(dynamic v) =>
+                          num.tryParse(v?.toString() ?? '') ?? 0;
+
+                      int compareBy(String filter) {
+                        if (filter == 'price_low')
+                          return parseNum(FirebaseService.servicePrice(
+                                  a, widget.serviceType))
+                              .compareTo(parseNum(FirebaseService.servicePrice(
+                                  b, widget.serviceType)));
+                        if (filter == 'price_high')
+                          return parseNum(FirebaseService.servicePrice(
+                                  b, widget.serviceType))
+                              .compareTo(parseNum(FirebaseService.servicePrice(
+                                  a, widget.serviceType)));
+                        if (filter == 'waiting_low')
+                          return parseNum(a['waitingTime'])
+                              .compareTo(parseNum(b['waitingTime']));
+                        if (filter == 'rating')
+                          return ((b['ratingAvg'] ?? 0) as num)
+                              .compareTo((a['ratingAvg'] ?? 0) as num);
+                        return 0;
+                      }
+
+                      final order = selectedFilters.isEmpty
+                          ? ['rating']
+                          : ['rating', 'price_low', 'price_high', 'waiting_low']
+                              .where(selectedFilters.contains)
+                              .toList();
+
+                      for (final f in order) {
+                        final r = compareBy(f);
+                        if (r != 0) return r;
+                      }
+                      return 0;
+                    });
+
+                    if (doctors.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'لا يوجد أطباء متاحين في هذا التخصص حالياً',
+                          style: TextStyle(color: Colors.grey.shade600),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: doctors.length,
+                      itemBuilder: (context, index) {
+                        final d = doctors[index];
+                        return doctorCard(d);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -176,7 +195,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
     final selectedText = selectedFilters.isEmpty
         ? ''
-        : filters.entries.where((e) => selectedFilters.contains(e.key)).map((e) => e.value).join('، ');
+        : filters.entries
+            .where((e) => selectedFilters.contains(e.key))
+            .map((e) => e.value)
+            .join('، ');
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -194,7 +216,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('فلاتر', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const Text('فلاتر',
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   ...filters.entries.map((e) {
                     return CheckboxListTile(
@@ -230,14 +254,18 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+            color: Colors.white, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
             const Icon(Icons.filter_list, color: Colors.blue),
             const SizedBox(width: 8),
             const Text('فلاتر', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(width: 8),
-            Expanded(child: Text(selectedText, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey.shade600))),
+            Expanded(
+                child: Text(selectedText,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.grey.shade600))),
             const Icon(Icons.keyboard_arrow_down),
           ],
         ),
@@ -249,7 +277,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     final name = (doctor['name'] ?? doctor['fullName'] ?? 'دكتور').toString();
     final specialty = (doctor['mainSpecialty'] ?? widget.specialty).toString();
     final sub = (doctor['subSpecialties'] ?? '').toString();
-    final location = (doctor['fullAddress'] ?? doctor['address'] ?? 'لم يتم تحديد العنوان').toString();
+    final location =
+        (doctor['fullAddress'] ?? doctor['address'] ?? 'لم يتم تحديد العنوان')
+            .toString();
     final img = (doctor['personalImage'] ?? '').toString();
     final rating = ((doctor['ratingAvg'] ?? 0) as num).toDouble();
     final ratingCount = ((doctor['ratingCount'] ?? 0) as num).toInt();
@@ -274,7 +304,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(.04), blurRadius: 8, offset: const Offset(0, 3)),
+            BoxShadow(
+                color: Colors.black.withOpacity(.04),
+                blurRadius: 8,
+                offset: const Offset(0, 3)),
           ],
         ),
         child: Column(
@@ -283,7 +316,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.grey.withOpacity(0.25),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(18)),
               ),
               child: Row(
                 children: [
@@ -291,23 +325,33 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                     radius: 32,
                     backgroundColor: Colors.blue.shade100,
                     backgroundImage: AppImageHelper.provider(img),
-                    child: AppImageHelper.provider(img) == null ? const Icon(Icons.person, color: Colors.blue, size: 34) : null,
+                    child: AppImageHelper.provider(img) == null
+                        ? const Icon(Icons.person, color: Colors.blue, size: 34)
+                        : null,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                      const SizedBox(height: 4),
-                      Text(specialty, style: const TextStyle(color: Colors.black54)),
-                      const SizedBox(height: 4),
-                      Row(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.star, color: Colors.orange, size: 18),
-                          const SizedBox(width: 4),
-                          Text(rating == 0 ? '-  ·  $visitors زائر' : '${rating.toStringAsFixed(1)}  ·  $visitors زائر'),
-                        ],
-                      ),
-                    ]),
+                          Text(name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 17)),
+                          const SizedBox(height: 4),
+                          Text(specialty,
+                              style: const TextStyle(color: Colors.black54)),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Icon(Icons.star,
+                                  color: Colors.orange, size: 18),
+                              const SizedBox(width: 4),
+                              Text(rating == 0
+                                  ? '-  ·  $visitors زائر'
+                                  : '${rating.toStringAsFixed(1)}  ·  $visitors زائر'),
+                            ],
+                          ),
+                        ]),
                   ),
                 ],
               ),
@@ -315,7 +359,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             Padding(
               padding: const EdgeInsets.all(14),
               child: Column(children: [
-                info(Icons.medical_services, sub.isEmpty ? 'لا توجد تخصصات فرعية' : sub),
+                info(Icons.medical_services,
+                    sub.isEmpty ? 'لا توجد تخصصات فرعية' : sub),
                 const SizedBox(height: 8),
                 if (widget.serviceType == 'clinic') ...[
                   info(Icons.location_on, location),
@@ -329,14 +374,19 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => DoctorDetailsScreen(doctor: doctor, serviceType: widget.serviceType)),
+                        MaterialPageRoute(
+                            builder: (_) => DoctorDetailsScreen(
+                                doctor: doctor,
+                                serviceType: widget.serviceType)),
                       );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.blue,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text('احجز', style: TextStyle(color: Colors.white)),
+                    child: const Text('احجز',
+                        style: TextStyle(color: Colors.white)),
                   ),
                 ),
               ]),

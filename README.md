@@ -149,8 +149,19 @@ of an empty list.
   doctor: real PostgreSQL data (name, specialty, rating, address, price)
   renders correctly, and tapping through to the details screen works with
   no crashes.
+- `lib/responsive.dart` — shared breakpoints (`isTablet`/`isDesktop`) and a
+  `CenteredContent` wrapper so a screen branches its layout instead of just
+  stretching a phone-width column across a monitor.
+- `navigation.dart` now shows a `NavigationRail` (tablet/desktop width) or
+  the original `BottomNavigationBar` (phone width) for the same three
+  destinations — "appropriate web navigation" from the spec. Verified live
+  at phone (375px), tablet (768px), and desktop (≥1100px) widths: the rail
+  appears/disappears at the right breakpoints and the home screen layout
+  reads cleanly at all three.
+- `doctor_screen.dart`'s list is now centered with a max width on wide
+  screens instead of stretching edge-to-edge.
 
 Still open: real login wiring (patients/doctors actually signing in — needs
 the real Firebase project), wiring the rest of the screens (booking,
-ask-a-doctor, dashboards, admin UI) to the API, responsive layout, and
-deployment — per the implementation plan.
+ask-a-doctor, dashboards, admin UI) to the API and to responsive layouts,
+and deployment — per the implementation plan.

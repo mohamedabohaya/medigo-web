@@ -63,17 +63,32 @@ Replace it by running `flutterfire configure` against the new
 `medigo-web-dev` Firebase project — see the migration plan in the analysis
 doc for the full, safe steps (this never touches the original project's data).
 
-## What's here after phase 0
+## What's here
 
+**Phase 0 — setup:**
 - NestJS 10 backend with Prisma + PostgreSQL wired up (`backend/prisma/schema.prisma`
   holds the relational schema: users, doctor profiles, appointments, transactions, ratings).
 - Flutter Web frontend: the original app's screens and assets, with the
   `sqflite` local-database fallback removed (it has no Flutter-Web
   implementation — see the analysis doc's Risks section) and broken
   package-name imports fixed so it actually builds and runs in a browser.
-- Both verified to build, boot, and serve a request/page.
 
-Everything else — real authentication, role-based authorization, the admin
-role, API endpoints the frontend actually calls, bulk operations, cloud
-integrations, dashboards, tests, and deployment — is later phases, per the
-implementation plan.
+**Phase 1 — backend foundation (started):**
+- `FirebaseAuthGuard` (global) — verifies the Firebase ID token server-side,
+  then loads the matching Postgres `User` row onto the request. Routes are
+  protected by default; mark one `@Public()` to opt out (see `AppController`).
+- `RolesGuard` (global) — `@Roles(Role.ADMIN)` on a controller/handler
+  enforces it against the authenticated user's real role, not a client claim.
+- `RequestLoggerMiddleware` — logs method/path/status/duration for every request.
+- `AllExceptionsFilter` — every error, thrown anywhere, comes back as the
+  same `{ statusCode, path, timestamp, message }` shape, and unexpected ones
+  get logged server-side.
+- `UsersModule` — Prisma-backed lookup/creation of the `User` row for a
+  Firebase account; `GET /users/me` is the first real protected endpoint.
+- All of it builds, boots, and has a passing test suite (`npm test`) even
+  without real Firebase credentials yet — protected routes correctly
+  503 with a clear message instead of crashing the app.
+
+Still open: real login wiring (patients/doctors actually signing in),
+doctor/appointment/transaction modules, bulk admin approval, the two cloud
+integrations, dashboards, and deployment — per the implementation plan.

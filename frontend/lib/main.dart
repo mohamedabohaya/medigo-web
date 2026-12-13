@@ -6,7 +6,7 @@ import 'firebase_options.dart';
 
 import 'admin_screen.dart';
 import 'api_client.dart';
-import 'doctor_register_screen.dart';
+import 'doctor_auth_screen.dart';
 import 'firebase_service.dart';
 import 'doctor_profile_setup_screen.dart';
 import 'doctor_dashboard_screen.dart';
@@ -17,6 +17,45 @@ import 'login_screen.dart';
 import 'navigation.dart';
 import 'patient_auth_screen.dart';
 import 'session_manager.dart';
+
+/// Shared by SplashScreen's startup check, DoctorAuthScreen (right after a
+/// real sign-in), and DoctorWaitingScreen's "refresh" button — the one
+/// place that turns "there's a signed-in Firebase user" into "which
+/// screen should they land on", for both roles the real API now backs.
+/// Returns null when nothing matched (e.g. an ADMIN, or the API being
+/// unreachable), so callers can fall back to their own legacy checks.
+Future<Widget?> resolveFirebaseSignedInDestination() async {
+  if (FirebaseAuth.instance.currentUser == null) return null;
+  try {
+    final me = await ApiClient.getCurrentUser();
+    if (me['role'] == 'PATIENT') return const MainNavigation();
+    if (me['role'] == 'DOCTOR') {
+      try {
+        await ApiClient.getOwnDoctorProfile();
+        return const DoctorDashboardScreen();
+      } catch (_) {
+        return const DoctorProfileSetupScreen();
+      }
+    }
+    return null;
+  } catch (_) {
+    // No Postgres row yet — most likely a doctor applicant whose
+    // application is still pending or was rejected.
+    try {
+      final request = await ApiClient.getMyDoctorRequestStatus();
+      if (request != null) {
+        final status = request['status']?.toString();
+        if (status == 'pending') return const DoctorWaitingScreen();
+        if (status == 'rejected') {
+          return DoctorRejectedScreen(reason: request['rejectionReason']?.toString());
+        }
+      }
+    } catch (_) {
+      // API unreachable — nothing to resolve.
+    }
+    return null;
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -146,18 +185,13 @@ class _AnimationScreenState extends State<AnimationScreen>
   }
 
   Future<Widget> _getStartScreen() async {
-    // Real Firebase session first (patients only so far — see
-    // patient_auth_screen.dart). A signed-in Firebase account with no
-    // matching Postgres row (e.g. the register call never completed)
-    // falls through to the legacy checks below rather than getting stuck.
-    if (FirebaseAuth.instance.currentUser != null) {
-      try {
-        final me = await ApiClient.getCurrentUser();
-        if (me['role'] == 'PATIENT') return const MainNavigation();
-      } catch (_) {
-        // Not registered yet, or the API isn't reachable — fall through.
-      }
-    }
+    // Real Firebase session first (patients and doctors — see
+    // patient_auth_screen.dart / doctor_auth_screen.dart). A signed-in
+    // Firebase account that resolveFirebaseSignedInDestination can't place
+    // (e.g. an ADMIN, or the API being unreachable) falls through to the
+    // legacy checks below rather than getting stuck.
+    final realDestination = await resolveFirebaseSignedInDestination();
+    if (realDestination != null) return realDestination;
 
     final savedDoctorPhone = await SessionManager.getLoggedInDoctorPhone();
     final savedDoctorRequestId = await SessionManager.getLoggedInDoctorRequestId();
@@ -301,12 +335,8 @@ class HomeScreen extends StatelessWidget {
 
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const PhoneScreen(fromDoctor: true,)),
+                          MaterialPageRoute(builder: (_) => const DoctorAuthScreen()),
                         );
-                        // Navigator.push(
-                        //   context,
-                        //   MaterialPageRoute(builder: (_) => const DoctorRegisterScreen()),
-                        // );
 
                       },
                       style: ElevatedButton.styleFrom(

@@ -70,7 +70,7 @@ class _OTPScreenState extends State<OTPScreen> {
       if (doctorRequest == null) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => DoctorRegisterScreen(phone: widget.phone)),
+          MaterialPageRoute(builder: (_) => const DoctorRegisterScreen()),
         );
         return;
       }

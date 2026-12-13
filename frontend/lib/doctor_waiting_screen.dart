@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'firebase_service.dart';
 import 'doctor_approved_screen.dart';
 import 'doctor_rejected_screen.dart';
+import 'main.dart';
 import 'session_manager.dart';
 
 class DoctorWaitingScreen extends StatefulWidget {
@@ -16,7 +17,33 @@ class _DoctorWaitingScreenState extends State<DoctorWaitingScreen> {
   bool loading = false;
 
   Future<void> refreshStatus() async {
-    if (widget.doctorId == null) return;
+    // No doctorId means we got here through the real Firebase sign-up
+    // flow (doctor_auth_screen.dart / doctor_register_screen.dart), not
+    // the legacy phone-based one — resolve status from the real API
+    // instead of a direct Firestore read.
+    if (widget.doctorId == null) {
+      setState(() => loading = true);
+      try {
+        final destination = await resolveFirebaseSignedInDestination();
+        if (!mounted) return;
+        if (destination == null || destination is DoctorWaitingScreen) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('طلبك ما زال قيد المراجعة')),
+          );
+        } else {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => destination));
+        }
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('حدث خطأ أثناء تحديث حالة الطلب')),
+        );
+      } finally {
+        if (mounted) setState(() => loading = false);
+      }
+      return;
+    }
+
     setState(() => loading = true);
     try {
       final request = await FirebaseService.getDoctorRequestById(widget.doctorId!);

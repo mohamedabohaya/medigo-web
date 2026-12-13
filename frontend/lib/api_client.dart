@@ -266,6 +266,81 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  /// POST /doctor-requests — submits a real doctor application tied to the
+  /// signed-in Firebase account. No Postgres row exists for this account
+  /// yet — that only happens once an admin bulk-approves it.
+  static Future<Map<String, dynamic>> submitDoctorRequest({
+    required String name,
+    required String specialty,
+    String? nationalId,
+    String? birthDate,
+    String? gender,
+    String? university,
+    String? graduationYear,
+    String? licenseNo,
+    String? experienceYears,
+    String? currentWork,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/doctor-requests'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({
+        'name': name,
+        'specialty': specialty,
+        if (nationalId != null && nationalId.isNotEmpty) 'nationalId': nationalId,
+        if (birthDate != null && birthDate.isNotEmpty) 'birthDate': birthDate,
+        if (gender != null && gender.isNotEmpty) 'gender': gender,
+        if (university != null && university.isNotEmpty) 'university': university,
+        if (graduationYear != null && graduationYear.isNotEmpty) 'graduationYear': graduationYear,
+        if (licenseNo != null && licenseNo.isNotEmpty) 'licenseNo': licenseNo,
+        if (experienceYears != null && experienceYears.isNotEmpty) 'experienceYears': experienceYears,
+        if (currentWork != null && currentWork.isNotEmpty) 'currentWork': currentWork,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /doctor-requests/me — the signed-in Firebase account's own latest
+  /// doctor application (pending/approved/rejected), or null if it never
+  /// submitted one.
+  static Future<Map<String, dynamic>?> getMyDoctorRequestStatus() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/doctor-requests/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+    final body = jsonDecode(response.body);
+    return body == null ? null : body as Map<String, dynamic>;
+  }
+
+  /// POST /doctors/me — create the signed-in doctor's own profile, once,
+  /// right after admin approval.
+  static Future<Map<String, dynamic>> createOwnDoctorProfile(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/doctors/me'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode(data),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// PATCH /doctors/me — update the signed-in doctor's own profile.
+  static Future<Map<String, dynamic>> updateOwnDoctorProfile(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/doctors/me'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode(data),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   static Future<Map<String, String>> _authHeaders(
       {bool contentType = false}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();

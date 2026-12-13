@@ -3,9 +3,8 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
 import 'doctor_dashboard_screen.dart';
-import 'firebase_service.dart';
-import 'session_manager.dart';
 import 'app_image_helper.dart';
 
 class DoctorProfileSetupScreen extends StatefulWidget {
@@ -199,69 +198,48 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     });
   }
 
+  // Note: the backend's DoctorProfile model (see prisma/schema.prisma)
+  // only tracks specialty/subSpecialty/bio/price/clinic address/the three
+  // service-offering flags — waitingTime, the bank transfer numbers,
+  // per-service prices, available-time slots, and clinic/personal photos
+  // aren't part of it, so they're collected here but not persisted yet.
   Future<void> save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (availableTimes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أضف وقت واحد على الأقل لتوفر الطبيب')),
-      );
-      return;
-    }
-
     setState(() => loading = true);
 
-    final data = {
-      'name': name.text.trim(),
-      'mainSpecialty': mainSpecialty.text.trim(),
-      'subSpecialties': subSpecialties.text.trim(),
-      'about': about.text.trim(),
-      'clinicName': clinicName.text.trim(),
-      'price': clinicVisitPrice.text.trim().isNotEmpty ? clinicVisitPrice.text.trim() : price.text.trim(),
-      'clinicVisitPrice': clinicVisitPrice.text.trim().isNotEmpty ? clinicVisitPrice.text.trim() : price.text.trim(),
-      'phonePrice': phonePrice.text.trim(),
-      'homeVisitPrice': homeVisitPrice.text.trim(),
-      'waitingTime': waitingTime.text.trim(),
-      'bankPalestineNumber': bankPalestineNumber.text.trim(),
-      'jawwalPayNumber': jawwalPayNumber.text.trim(),
-      'fullAddress': fullAddress.text.trim(),
-      'availableTimes': availableTimes,
-      'personalImage': personalImage ?? '',
-      'clinicImages': clinicImages,
-      'clinicVisit': clinicVisit,
-      'homeVisit': homeVisit,
-      'phoneCall': phoneCall,
-      'phone': widget.phone ?? widget.existingProfile?['phone'] ?? '',
-      'doctorRequestId': widget.doctorRequestId ?? widget.existingProfile?['doctorRequestId'],
+    final priceText = clinicVisitPrice.text.trim().isNotEmpty
+        ? clinicVisitPrice.text.trim()
+        : price.text.trim();
+
+    final apiData = {
+      'specialty': mainSpecialty.text.trim(),
+      if (subSpecialties.text.trim().isNotEmpty) 'subSpecialty': subSpecialties.text.trim(),
+      if (about.text.trim().isNotEmpty) 'bio': about.text.trim(),
+      'price': num.tryParse(priceText) ?? 0,
+      if (fullAddress.text.trim().isNotEmpty) 'clinicStreet': fullAddress.text.trim(),
+      'offersClinicVisit': clinicVisit,
+      'offersHomeVisit': homeVisit,
+      'offersPhoneConsult': phoneCall,
     };
 
     try {
-      final doctorId = widget.existingProfile?['id']?.toString();
-      if (doctorId == null || doctorId.isEmpty) {
-        await FirebaseService.saveDoctorProfile(
-          data,
-          doctorRequestId: widget.doctorRequestId,
-          phone: widget.phone,
-        );
+      final isEdit = widget.existingProfile != null;
+      if (isEdit) {
+        await ApiClient.updateOwnDoctorProfile(apiData);
       } else {
-        await FirebaseService.updateDoctorProfile(doctorId, data);
+        await ApiClient.createOwnDoctorProfile(apiData);
       }
 
-      await SessionManager.saveDoctorLogin(
-        phone: widget.phone ?? widget.existingProfile?['phone']?.toString() ?? '',
-        doctorRequestId: widget.doctorRequestId ?? widget.existingProfile?['doctorRequestId']?.toString(),
-      );
-
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DoctorDashboardScreen(
-            doctorRequestId: widget.doctorRequestId ?? widget.existingProfile?['doctorRequestId']?.toString(),
-            phone: widget.phone ?? widget.existingProfile?['phone']?.toString(),
-          ),
-        ),
-        (route) => false,
-      );
+      if (isEdit) {
+        Navigator.pop(context);
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const DoctorDashboardScreen()),
+          (route) => false,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

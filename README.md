@@ -271,11 +271,55 @@ of an empty list.
     `role: DOCTOR` was created for that applicant's `firebaseUid`, and no
     such row exists for the rejected applicant).
 
-Still open: a real doctor sign-in/sign-up UI (today a doctor can only
-reach the dashboard the way it was verified in the phase above — there's
-no equivalent of `patient_auth_screen.dart` for doctors yet, and becoming
-a DOCTOR still requires the admin bulk-approve flow, after which a doctor
-still needs the existing `DoctorProfileSetupScreen` flow to fill in
-specialty/price/address before showing up in search), responsive layouts
-for the remaining screens, doctor profile editing wired to the API, and
+- **Real doctor sign-up/sign-in**, replacing the phone + "1234" OTP flow
+  for this role too (mirrors the earlier patient-auth work), plus a new
+  applicant-facing endpoint the admin-approval flow was missing:
+  - Backend: a new `DoctorRequestsModule` — `POST /doctor-requests`
+    (`@Public()`, same reasoning as `POST /users/register`: an applicant
+    has no Postgres row yet) submits a real Firestore `doctorRequests`
+    document tied to the signed-in Firebase account's verified uid and
+    email, not anything the client claims; returns the existing pending
+    request instead of duplicating one, blocks resubmission once already
+    approved, and allows a fresh application after a rejection.
+    `GET /doctor-requests/me` reports the applicant's own latest status.
+    No composite index needed here — unlike `QuestionsModule`, it sorts
+    the applicant's handful of requests in memory instead of adding
+    `orderBy` to the Firestore query.
+  - Frontend: `doctor_auth_screen.dart` (Firebase email/password sign-up/
+    sign-in, mirroring `patient_auth_screen.dart`) replaces the
+    phone/OTP doctor entry point in `main.dart`'s `HomeScreen`.
+    `doctor_register_screen.dart` (the application form) now posts to
+    the real API instead of writing to Firestore directly — the original
+    photo/document upload fields are dropped here (base64 attachments
+    risked Firestore's 1MiB document limit and don't fit a simple JSON
+    POST), same kind of scope cut as the booking screen's placeholder
+    time-slot picker. A shared `resolveFirebaseSignedInDestination()` in
+    `main.dart` turns "there's a signed-in Firebase user" into "which
+    screen should they land on" for both roles, used by `SplashScreen`,
+    `DoctorAuthScreen` (right after sign-in), and `DoctorWaitingScreen`'s
+    refresh button.
+  - `doctor_profile_setup_screen.dart` (completing the clinic profile
+    after approval) now calls the real `POST`/`PATCH /doctors/me` instead
+    of writing to Firestore — mapped onto the backend's actual
+    `DoctorProfile` fields (specialty/subSpecialty/bio/price/clinic
+    address/the three service-offering flags); the richer legacy fields
+    it still collects (bank transfer numbers, per-service prices,
+    available-time slots, clinic/personal photos) aren't part of that
+    model yet, so they're kept in the UI but not persisted.
+  - Verified live end to end, through the actual UI: signed up a brand
+    new doctor account, filled and submitted the application, landed on
+    the waiting screen (confirmed in Firestore: a `doctorRequests` doc
+    with the real `firebaseUid`); its "refresh status" button correctly
+    reported "still pending" via the real API; approved it from the
+    admin UI (confirmed in Postgres: a new `User` row, `role: DOCTOR`);
+    signed in as that doctor — landed on the profile-setup screen, not
+    the dashboard, since no profile exists yet; filled and saved it, and
+    landed on the real dashboard with the saved data; reloaded the page
+    and confirmed the session persisted straight to the dashboard.
+    Confirmed in Postgres: a real `DoctorProfile` row with the submitted
+    specialty/price/address/service flags, and `clinicLat`/`clinicLng`
+    correctly geocoded from that address by the existing
+    `GeocodingService`.
+
+Still open: responsive layouts for the remaining screens, and
 deployment — per the implementation plan.

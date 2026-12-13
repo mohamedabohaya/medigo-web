@@ -1,16 +1,17 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
 import 'doctor_waiting_screen.dart';
-import 'firebase_service.dart';
-import 'session_manager.dart';
-import 'app_image_helper.dart';
 
+/// The doctor application form — submitted once, right after Firebase
+/// sign-up (see doctor_auth_screen.dart), tied to the signed-in Firebase
+/// account via its ID token. No file attachments here: the original
+/// app's photo/document uploads (base64 data URLs) risked Firestore's
+/// 1MiB document limit and don't fit the simple JSON POST this form now
+/// makes — out of scope for this web migration, same as the booking
+/// screen's still-placeholder time-slot picker.
 class DoctorRegisterScreen extends StatefulWidget {
-  final String? phone;
-  const DoctorRegisterScreen({super.key, this.phone});
+  final String? initialName;
+  const DoctorRegisterScreen({super.key, this.initialName});
 
   @override
   State<DoctorRegisterScreen> createState() => _DoctorRegisterScreenState();
@@ -18,9 +19,9 @@ class DoctorRegisterScreen extends StatefulWidget {
 
 class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
   final formKey = GlobalKey<FormState>();
-  final fullName = TextEditingController();
+  late final TextEditingController fullName =
+      TextEditingController(text: widget.initialName ?? '');
   final nationalId = TextEditingController();
-  final email = TextEditingController();
   final birthDate = TextEditingController();
   final specialty = TextEditingController();
   final university = TextEditingController();
@@ -30,46 +31,6 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
   final currentWork = TextEditingController();
   String gender = 'ذكر';
   bool loading = false;
-
-  Map<String, String> uploadedFiles = {};
-
-  final Map<String, String> attachmentKeys = const {
-    'الصورة الشخصية': 'personalPhoto',
-    'صورة الهوية / جواز السفر': 'idOrPassport',
-    'شهادة التخرج': 'graduationCertificate',
-    'رخصة مزاولة المهنة': 'practiceLicense',
-    'شهادات الخبرة إن وجدت': 'experienceCertificates',
-  };
-
-  Map<String, String> get safeAttachments {
-    return uploadedFiles.map((label, value) {
-      final key = attachmentKeys[label] ?? label.replaceAll(RegExp(r'[./~*\[\]]'), '_');
-      return MapEntry(key, value);
-    });
-  }
-
-
-  Future<String?> pickImageAsDataUrl() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 45,
-      maxWidth: 900,
-    );
-    if (picked == null) return null;
-    final bytes = await File(picked.path).readAsBytes();
-    if (bytes.length > 700 * 1024) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الصورة كبيرة جداً، اختر صورة أصغر')),
-        );
-      }
-      return null;
-    }
-    final ext = picked.path.split('.').last.toLowerCase();
-    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
-    return 'data:$mime;base64,${base64Encode(bytes)}';
-  }
 
   Future<void> pickBirthDate() async {
     final picked = await showDatePicker(
@@ -86,7 +47,8 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
       ),
     );
     if (picked != null) {
-      birthDate.text = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      birthDate.text =
+          '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
     }
   }
 
@@ -94,31 +56,26 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
     if (!formKey.currentState!.validate()) return;
     setState(() => loading = true);
     try {
-      final requestId = await FirebaseService.saveDoctorRequest({
-        'fullName': fullName.text.trim(),
-        'nationalId': nationalId.text.trim(),
-        'email': email.text.trim(),
-        'birthDate': birthDate.text.trim(),
-        'gender': gender,
-        'mainSpecialty': specialty.text.trim(),
-        'university': university.text.trim(),
-        'graduationYear': graduationYear.text.trim(),
-        'licenseNo': licenseNo.text.trim(),
-        'experienceYears': experienceYears.text.trim(),
-        'currentWork': currentWork.text.trim(),
-        'attachments': safeAttachments,
-        'attachmentLabels': uploadedFiles.keys.toList(),
-        'personalImage': uploadedFiles['الصورة الشخصية'] ?? '',
-        'phone': widget.phone ?? '',
-      });
-      await SessionManager.saveDoctorLogin(
-        phone: widget.phone ?? '',
-        doctorRequestId: requestId,
+      await ApiClient.submitDoctorRequest(
+        name: fullName.text.trim(),
+        specialty: specialty.text.trim(),
+        nationalId: nationalId.text.trim(),
+        birthDate: birthDate.text.trim(),
+        gender: gender,
+        university: university.text.trim(),
+        graduationYear: graduationYear.text.trim(),
+        licenseNo: licenseNo.text.trim(),
+        experienceYears: experienceYears.text.trim(),
+        currentWork: currentWork.text.trim(),
       );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال الطلب بنجاح')));
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => DoctorWaitingScreen(doctorId: requestId)));
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const DoctorWaitingScreen()),
+        (route) => false,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ في الحفظ: $e')));
@@ -133,7 +90,7 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
-        appBar: AppBar(backgroundColor: Colors.white, elevation: 0, centerTitle: true, iconTheme: const IconThemeData(color: Colors.black), title: const Text('التسجيل كطبيب', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
+        appBar: AppBar(backgroundColor: Colors.white, elevation: 0, centerTitle: true, iconTheme: const IconThemeData(color: Colors.black), title: const Text('بيانات طلب الانضمام', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
         body: Form(
           key: formKey,
           child: SingleChildScrollView(
@@ -142,7 +99,6 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
               sectionCard(title: 'البيانات الشخصية', children: [
                 customField('الاسم الرباعي', fullName),
                 customField('رقم الهوية / جواز السفر', nationalId),
-                customField('البريد الإلكتروني', email, keyboardType: TextInputType.emailAddress),
                 customField('تاريخ الميلاد', birthDate, readOnly: true, onTap: pickBirthDate),
                 genderSection(),
               ]),
@@ -155,8 +111,6 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
                 customField('عدد سنوات الخبرة', experienceYears, keyboardType: TextInputType.number),
                 customField('جهة العمل الحالية / المستشفى', currentWork),
               ]),
-              const SizedBox(height: 18),
-              requiredFilesSection(),
               const SizedBox(height: 30),
               SizedBox(
                 width: double.infinity,
@@ -177,7 +131,7 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
   Widget sectionCard({required String title, required List<Widget> children}) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10)]),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10)]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 18), ...children]),
       );
 
@@ -202,45 +156,4 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
       child: Container(height: 50, decoration: BoxDecoration(color: selected ? Colors.blue.shade50 : Colors.grey.shade100, borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? Colors.blue : Colors.transparent)), child: Center(child: Text(title, style: TextStyle(color: selected ? Colors.blue : Colors.black, fontWeight: FontWeight.bold)))),
     );
   }
-
-  Widget requiredFilesSection() => sectionCard(title: 'المرفقات المطلوبة', children: [
-        fileItem('الصورة الشخصية'),
-        fileItem('صورة الهوية / جواز السفر'),
-        fileItem('شهادة التخرج'),
-        fileItem('رخصة مزاولة المهنة'),
-        fileItem('شهادات الخبرة إن وجدت'),
-      ]);
-
-  Widget fileItem(String title) {
-    final value = uploadedFiles[title] ?? '';
-    final hasImage = value.isNotEmpty;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.grey.shade300)),
-      child: Row(children: [
-        if (hasImage)
-          GestureDetector(
-            onTap: () => AppImageHelper.showPreview(context, value),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(width: 45, height: 45, child: AppImageHelper.image(value, fit: BoxFit.cover)),
-            ),
-          )
-        else
-          const Icon(Icons.image, color: Colors.blue),
-        const SizedBox(width: 10),
-        Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
-        Text(hasImage ? 'تم الرفع' : 'لم يتم الرفع', style: TextStyle(color: hasImage ? Colors.green : Colors.grey)),
-        IconButton(
-          icon: const Icon(Icons.upload_file, color: Colors.blue),
-          onPressed: () async {
-            final image = await pickImageAsDataUrl();
-            if (image != null) setState(() => uploadedFiles[title] = image);
-          },
-        ),
-      ]),
-    );
-  }
 }
-

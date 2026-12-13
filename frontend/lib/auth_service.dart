@@ -23,6 +23,20 @@ class AuthService {
     await ApiClient.registerUser(name: name, phone: phone);
   }
 
+  /// Creates the Firebase account only — no `/users/register` call, since
+  /// that would default the new account to PATIENT. Used by the doctor
+  /// sign-up flow: a doctor only gets a Postgres row once an admin
+  /// approves their application (see DoctorRequestsService/AdminService).
+  static Future<void> registerFirebaseOnly({
+    required String email,
+    required String password,
+  }) async {
+    await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+  }
+
   static Future<void> signIn({
     required String email,
     required String password,

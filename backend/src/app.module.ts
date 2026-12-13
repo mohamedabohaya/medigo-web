@@ -14,6 +14,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { GeocodingModule } from './geocoding/geocoding.module';
 import { QuestionsModule } from './questions/questions.module';
+import { DoctorRequestsModule } from './doctor-requests/doctor-requests.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 
 @Module({
@@ -31,6 +32,7 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
     RatingsModule,
     DashboardModule,
     QuestionsModule,
+    DoctorRequestsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -4,6 +4,7 @@ import 'confirm_screen.dart';
 import 'firebase_service.dart';
 import 'phoneConsaltent.dart';
 import 'app_image_helper.dart';
+import 'responsive.dart';
 
 class DoctorDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> doctor;
@@ -76,7 +77,9 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
           backgroundColor: Colors.blue,
           foregroundColor: Colors.white,
         ),
-        body: SingleChildScrollView(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
@@ -283,6 +286,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

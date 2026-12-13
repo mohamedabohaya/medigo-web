@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'firebase_service.dart';
 import 'main.dart';
+import 'responsive.dart';
 import 'session_manager.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -117,7 +118,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             )
           ],
         ),
-        body: loading
+        body: CenteredContent(
+          child: loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: const EdgeInsets.all(16),
@@ -148,6 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
+        ),
       ),
     );
   }

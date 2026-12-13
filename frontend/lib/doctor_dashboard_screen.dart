@@ -9,6 +9,7 @@ import 'firebase_service.dart';
 import 'session_manager.dart';
 import 'app_image_helper.dart';
 import 'doctor_appointment_details_screen.dart';
+import 'responsive.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
   final String? doctorRequestId;
@@ -134,18 +135,20 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               style: const TextStyle(color: Colors.white)),
           iconTheme: const IconThemeData(color: Colors.white),
         ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : profile == null
-                ? missingProfile()
-                : IndexedStack(
-                    index: currentIndex,
-                    children: [
-                      homePage(),
-                      transactionsPage(),
-                      myDataPage(),
-                    ],
-                  ),
+        body: CenteredContent(
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : profile == null
+                  ? missingProfile()
+                  : IndexedStack(
+                      index: currentIndex,
+                      children: [
+                        homePage(),
+                        transactionsPage(),
+                        myDataPage(),
+                      ],
+                    ),
+        ),
         bottomNavigationBar: BottomNavigationBar(
           backgroundColor: Colors.white,
           currentIndex: currentIndex,

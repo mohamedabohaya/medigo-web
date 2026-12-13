@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'responsive.dart';
 import 'session_manager.dart';
 
 class DoctorRejectedScreen extends StatelessWidget {
@@ -21,7 +22,9 @@ class DoctorRejectedScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
         ),
-        body: Padding(
+        body: CenteredContent(
+          maxWidth: 520,
+          child: Padding(
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -92,6 +95,7 @@ class DoctorRejectedScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

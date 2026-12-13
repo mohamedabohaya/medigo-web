@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api_client.dart';
+import 'responsive.dart';
 
 class AskDoctorScreen extends StatefulWidget {
   const AskDoctorScreen({super.key});
@@ -97,7 +98,9 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
           centerTitle: true,
           iconTheme: const IconThemeData(color: Colors.black),
         ),
-        body: SingleChildScrollView(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,6 +169,7 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
               const SizedBox(height: 20),
             ],
           ),
+        ),
         ),
       ),
     );

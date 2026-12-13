@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'navigation.dart';
+import 'responsive.dart';
 
 class BookingSuccessScreen extends StatelessWidget {
   final Map<String, dynamic> doctor;
@@ -49,7 +50,9 @@ class BookingSuccessScreen extends StatelessWidget {
           foregroundColor: Colors.white,
           automaticallyImplyLeading: false,
         ),
-        body: SafeArea(
+        body: CenteredContent(
+          maxWidth: 600,
+          child: SafeArea(
           child: Column(
             children: [
               Expanded(
@@ -120,6 +123,7 @@ class BookingSuccessScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

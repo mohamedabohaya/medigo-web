@@ -4,6 +4,7 @@ import 'auth_service.dart';
 import 'doctor_register_screen.dart';
 import 'home_screen.dart';
 import 'main.dart';
+import 'responsive.dart';
 
 /// Real email/password sign-up/sign-in for doctors — replaces the phone +
 /// "1234" OTP flow (otp_screen.dart / doctor_register_screen.dart's old
@@ -83,7 +84,9 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
+        body: CenteredContent(
+          maxWidth: 480,
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
@@ -144,6 +147,7 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

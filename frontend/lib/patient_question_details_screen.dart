@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'responsive.dart';
 
 class PatientQuestionDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -25,7 +26,9 @@ class PatientQuestionDetailsScreen extends StatelessWidget {
           backgroundColor: Colors.blue,
           foregroundColor: Colors.white,
         ),
-        body: ListView(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             card([
@@ -57,6 +60,7 @@ class PatientQuestionDetailsScreen extends StatelessWidget {
               ],
             ]),
           ],
+        ),
         ),
       ),
     );

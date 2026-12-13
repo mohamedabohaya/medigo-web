@@ -7,6 +7,7 @@ import 'patient_booking_details_screen.dart';
 import 'doctor_details_screen.dart';
 import 'phoneConsaltent.dart';
 import 'patient_question_details_screen.dart';
+import 'responsive.dart';
 
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
@@ -113,7 +114,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
-        body: SafeArea(
+        body: CenteredContent(
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
@@ -184,6 +186,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

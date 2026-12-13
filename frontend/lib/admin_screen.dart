@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
+import 'responsive.dart';
 
 /// The admin panel — the piece the original app never had at all (see the
 /// analysis doc: no admin screen, no real approval flow). Reached today at
@@ -132,7 +133,8 @@ class _AdminScreenState extends State<AdminScreen> {
             ),
           ],
         ),
-        body: loading
+        body: CenteredContent(
+          child: loading
             ? const Center(child: CircularProgressIndicator())
             : error != null
                 ? Center(
@@ -164,6 +166,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       ],
                     ),
                   ),
+        ),
         bottomNavigationBar: selected.isEmpty
             ? null
             : SafeArea(

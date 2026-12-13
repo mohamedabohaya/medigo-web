@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'navigation.dart';
+import 'responsive.dart';
 
 /// Real email/password sign-in for patients — replaces the phone + "1234"
 /// OTP flow (login_screen.dart / otp_screen.dart) for this role. Doctor
@@ -69,7 +70,9 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(
+        body: CenteredContent(
+          maxWidth: 480,
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
@@ -123,6 +126,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

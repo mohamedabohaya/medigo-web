@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'firebase_service.dart';
+import 'responsive.dart';
 
 class PatientBookingDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -38,7 +39,9 @@ class PatientBookingDetailsScreen extends StatelessWidget {
           backgroundColor: Colors.blue,
           foregroundColor: Colors.white,
         ),
-        body: ListView(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             Container(
@@ -111,6 +114,7 @@ class PatientBookingDetailsScreen extends StatelessWidget {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );

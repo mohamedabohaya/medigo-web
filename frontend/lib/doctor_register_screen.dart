@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'doctor_waiting_screen.dart';
+import 'responsive.dart';
 
 /// The doctor application form — submitted once, right after Firebase
 /// sign-up (see doctor_auth_screen.dart), tied to the signed-in Firebase
@@ -91,7 +92,9 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
         appBar: AppBar(backgroundColor: Colors.white, elevation: 0, centerTitle: true, iconTheme: const IconThemeData(color: Colors.black), title: const Text('بيانات طلب الانضمام', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold))),
-        body: Form(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: Form(
           key: formKey,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -123,6 +126,7 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
               ),
             ]),
           ),
+        ),
         ),
       ),
     );

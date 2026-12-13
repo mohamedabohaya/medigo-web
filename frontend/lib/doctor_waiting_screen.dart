@@ -3,6 +3,7 @@ import 'firebase_service.dart';
 import 'doctor_approved_screen.dart';
 import 'doctor_rejected_screen.dart';
 import 'main.dart';
+import 'responsive.dart';
 import 'session_manager.dart';
 
 class DoctorWaitingScreen extends StatefulWidget {
@@ -100,7 +101,9 @@ class _DoctorWaitingScreenState extends State<DoctorWaitingScreen> {
           title: const Text('انتظار الموافقة', style: TextStyle(color: Colors.white)),
           iconTheme: const IconThemeData(color: Colors.white),
         ),
-        body: Padding(
+        body: CenteredContent(
+          maxWidth: 520,
+          child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -155,6 +158,7 @@ class _DoctorWaitingScreenState extends State<DoctorWaitingScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

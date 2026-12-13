@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'booking_success_screen.dart';
 import 'firebase_service.dart';
+import 'responsive.dart';
 import 'session_manager.dart';
 import 'app_image_helper.dart';
 
@@ -184,7 +185,9 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
           title: const Text('تأكيد مكالمة دكتور'),
           centerTitle: true,
         ),
-        body: SafeArea(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: SafeArea(
           child: Column(
             children: [
               buildDoctorHeader(),
@@ -197,6 +200,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

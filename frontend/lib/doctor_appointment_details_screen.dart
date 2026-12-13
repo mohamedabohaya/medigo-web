@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'firebase_service.dart';
 import 'app_image_helper.dart';
+import 'responsive.dart';
 
 class DoctorAppointmentDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> appointment;
@@ -96,7 +97,9 @@ class _DoctorAppointmentDetailsScreenState
           foregroundColor: Colors.white,
           centerTitle: true,
         ),
-        body: loading
+        body: CenteredContent(
+          maxWidth: 700,
+          child: loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: const EdgeInsets.all(16),
@@ -271,6 +274,7 @@ class _DoctorAppointmentDetailsScreenState
                     ),
                 ],
               ),
+        ),
       ),
     );
   }

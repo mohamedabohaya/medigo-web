@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'api_client.dart';
 import 'booking_success_screen.dart';
 import 'firebase_service.dart';
+import 'responsive.dart';
 import 'session_manager.dart';
 import 'app_image_helper.dart';
 
@@ -208,7 +209,9 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
           title: const Text("تأكيد الحجز"),
           centerTitle: true,
         ),
-        body: SingleChildScrollView(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
@@ -284,6 +287,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
               const SizedBox(height: 80),
             ],
           ),
+        ),
         ),
         bottomNavigationBar: Padding(
           padding: const EdgeInsets.all(16),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'doctor_dashboard_screen.dart';
 import 'app_image_helper.dart';
+import 'responsive.dart';
 
 class DoctorProfileSetupScreen extends StatefulWidget {
   final String? doctorRequestId;
@@ -267,7 +268,9 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
           ),
           iconTheme: const IconThemeData(color: Colors.white),
         ),
-        body: Form(
+        body: CenteredContent(
+          maxWidth: 700,
+          child: Form(
           key: _formKey,
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -445,6 +448,7 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

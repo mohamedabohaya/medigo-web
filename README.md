@@ -321,5 +321,21 @@ of an empty list.
     correctly geocoded from that address by the existing
     `GeocodingService`.
 
-Still open: responsive layouts for the remaining screens, and
-deployment — per the implementation plan.
+- **Responsive layouts for the remaining screens.** `lib/responsive.dart`'s
+  `CenteredContent` (already used by `doctor_screen.dart` and
+  `navigation.dart`) is now applied to every other reachable screen in the
+  app — auth, registration/profile-setup forms, the doctor dashboard and
+  its sub-screens, the admin panel, doctor details/booking/confirmation,
+  clinic/appointments/ask-a-doctor, booking/question detail views, and the
+  profile screen — so none of them stretch a phone-width column
+  edge-to-edge on a wide monitor. A narrow form-style screen gets a
+  tighter `maxWidth` (480-700) than a list-style one (the 860 default).
+  Purely a layout change — no business logic, state, or navigation
+  touched. Verified live: loaded a form-style screen
+  (`doctor_register_screen.dart`, via a temporary `main.dart` `home:`
+  override, reverted before committing) at both a 1400px desktop width
+  (clearly centered with margins on both sides) and a 375px phone width
+  (fills edge-to-edge as before); `flutter analyze` unchanged at 70
+  pre-existing issues, 0 errors.
+
+Still open: deployment — per the implementation plan.

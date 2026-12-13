@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'doctor_screen.dart';
+import 'responsive.dart';
 
 class ClinicScreen extends StatefulWidget {
   final String serviceType; // clinic | home | phone
@@ -58,7 +59,8 @@ class _ClinicScreenState extends State<ClinicScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
-        body: SafeArea(
+        body: CenteredContent(
+          child: SafeArea(
           child: Column(
             children: [
               Container(
@@ -151,6 +153,7 @@ class _ClinicScreenState extends State<ClinicScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

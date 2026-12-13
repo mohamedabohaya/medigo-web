@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api_client.dart';
 import 'booking_success_screen.dart';
 import 'firebase_service.dart';
 import 'session_manager.dart';
@@ -106,6 +107,24 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
   }
 
 
+  // The "available times" data is a UI placeholder today (no real backend
+  // schedule yet — see the analysis doc), so this only needs to produce a
+  // reasonable DateTime, not a precisely-booked slot.
+  DateTime _scheduledAtFromSelectedTime() {
+    final date = FirebaseService.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
+    final match = RegExp(r'(\d{1,2}):(\d{2})\s*(ص|م)?').firstMatch(widget.selectedTime['from'] ?? '');
+    var hour = 10;
+    var minute = 0;
+    if (match != null) {
+      hour = int.parse(match.group(1)!);
+      minute = int.parse(match.group(2)!);
+      final marker = match.group(3);
+      if (marker == 'م' && hour < 12) hour += 12;
+      if (marker == 'ص' && hour == 12) hour = 0;
+    }
+    return DateTime(date.year, date.month, date.day, hour, minute);
+  }
+
   Future<void> confirmBooking() async {
     if (!FirebaseService.isValidLocalPhone(phoneController.text.trim())) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,29 +144,27 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
 
     final location = widget.serviceType == 'home' ? patientAddress : clinicAddress;
 
-    await FirebaseService.createBooking({
-      'doctorId': doctorId,
-      'doctorName': doctorName,
-      'doctorSpecialty': specialty,
-      'doctorImage': doctorImage,
-      'patientName': nameController.text.trim(),
-      'patientPhone': FirebaseService.normalizePhone(phoneController.text.trim()),
-      'patientGender': patientData?['gender']?.toString() ?? '',
-      'patientAge': calcAge(patientData?['birthdate'] ?? patientData?['birthDate']),
-      'serviceType': widget.serviceType,
-      'serviceTitle': serviceTitle,
-      'date': selectedTimeText,
-      'appointmentDate': appointmentDate,
-      'appointmentDay': widget.selectedTime['day'] ?? '',
-      'appointmentFrom': widget.selectedTime['from'] ?? '',
-      'appointmentTo': widget.selectedTime['to'] ?? '',
-      'selectedTime': {...widget.selectedTime, 'date': appointmentDate},
-      'location': location,
-      'clinicLocation': clinicAddress,
-      'patientAddress': widget.serviceType == 'home' ? patientAddress : '',
-      'price': price,
-      'finalAmount': '$price شيكل',
-    });
+    try {
+      await ApiClient.bookAppointment(
+        doctorId: doctorId,
+        serviceType: widget.serviceType == 'home' ? 'HOME_VISIT' : 'CLINIC_VISIT',
+        scheduledAt: _scheduledAtFromSelectedTime(),
+        addressCity: widget.serviceType == 'home' ? selectedCity : null,
+        addressArea: widget.serviceType == 'home' ? areaController.text.trim() : null,
+        addressStreet: widget.serviceType == 'home' ? streetController.text.trim() : null,
+        addressBuilding: widget.serviceType == 'home' ? buildingController.text.trim() : null,
+        addressFloor: widget.serviceType == 'home' ? floorController.text.trim() : null,
+        addressApartment: widget.serviceType == 'home' ? apartmentController.text.trim() : null,
+        addressLandmark: widget.serviceType == 'home' ? landmarkController.text.trim() : null,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر إتمام الحجز، تأكد من تسجيل الدخول.\n$e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     setState(() => loading = false);

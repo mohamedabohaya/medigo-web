@@ -192,7 +192,16 @@ of an empty list.
     login screen) → log out (returns to the role-choice screen) → reload
     again (stays logged out) → log back in with the same email/password.
     Every step confirmed against the real `medigo-web-dev` project.
+- **Booking is wired to the real API.** `ApiClient.bookAppointment` calls
+  `POST /appointments` with the signed-in patient's token;
+  `confirm_screen.dart` calls it instead of the old Firestore write, maps
+  `clinic`/`home` to the backend's `ServiceType` enum, and derives a
+  `scheduledAt` from the (still UI-placeholder) day/time slot. Verified
+  live end to end through the actual UI — search → details → pick a slot
+  → confirm → success screen — and confirmed in Postgres: the right
+  patient, the right doctor, and the fee transaction (120 + 10% = 132)
+  all correct.
 
-Still open: wiring the rest of the screens (booking, ask-a-doctor,
-dashboards, admin UI) to the API and to responsive layouts, doctor
-sign-up/approval end to end, and deployment — per the implementation plan.
+Still open: wiring the rest of the screens (ask-a-doctor, dashboards,
+admin UI) to the API and to responsive layouts, doctor sign-up/approval
+end to end, and deployment — per the implementation plan.

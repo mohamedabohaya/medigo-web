@@ -70,6 +70,41 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
+  /// POST /appointments — books a visit and, in the same write, computes
+  /// and stores the fee Transaction (see AppointmentsService on the
+  /// backend). Requires a signed-in PATIENT.
+  static Future<Map<String, dynamic>> bookAppointment({
+    required String doctorId,
+    required String serviceType, // CLINIC_VISIT | HOME_VISIT | PHONE_CONSULT
+    required DateTime scheduledAt,
+    String? addressCity,
+    String? addressArea,
+    String? addressStreet,
+    String? addressBuilding,
+    String? addressFloor,
+    String? addressApartment,
+    String? addressLandmark,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/appointments'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({
+        'doctorId': doctorId,
+        'serviceType': serviceType,
+        'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+        if (addressCity != null) 'addressCity': addressCity,
+        if (addressArea != null) 'addressArea': addressArea,
+        if (addressStreet != null) 'addressStreet': addressStreet,
+        if (addressBuilding != null) 'addressBuilding': addressBuilding,
+        if (addressFloor != null) 'addressFloor': addressFloor,
+        if (addressApartment != null) 'addressApartment': addressApartment,
+        if (addressLandmark != null) 'addressLandmark': addressLandmark,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   static Future<Map<String, String>> _authHeaders({bool contentType = false}) async {
     final token = await FirebaseAuth.instance.currentUser?.getIdToken();
     return {

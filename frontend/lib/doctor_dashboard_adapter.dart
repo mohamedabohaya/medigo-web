@@ -49,7 +49,10 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
   return {
     'id': api['id'],
     'patientName': patient?['name'] ?? 'مريض',
-    'patientPhone': patient?['phone'] ?? '',
+    // A PHONE_CONSULT booking's own contact number (the one the doctor
+    // actually calls/video-links) takes priority over the account's phone,
+    // same reasoning as patientAge/patientGender above.
+    'patientPhone': api['patientPhone'] ?? patient?['phone'] ?? '',
     'patientAge': age?.toString() ?? '',
     'patientGender': _genderToArabic(api['patientGender'] ?? patient?['gender']),
     'serviceType': _serviceTypeToLegacy[api['serviceType']] ?? 'clinic',

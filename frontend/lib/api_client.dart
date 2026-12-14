@@ -110,6 +110,7 @@ class ApiClient {
     String? symptoms,
     int? patientAge,
     String? patientGender, // MALE | FEMALE
+    String? patientPhone,
     String? paymentAttachment,
     String? paymentAttachmentType,
   }) async {
@@ -131,6 +132,7 @@ class ApiClient {
         if (symptoms != null) 'symptoms': symptoms,
         if (patientAge != null) 'patientAge': patientAge,
         if (patientGender != null) 'patientGender': patientGender,
+        if (patientPhone != null) 'patientPhone': patientPhone,
         if (paymentAttachment != null) 'paymentAttachment': paymentAttachment,
         if (paymentAttachmentType != null)
           'paymentAttachmentType': paymentAttachmentType,

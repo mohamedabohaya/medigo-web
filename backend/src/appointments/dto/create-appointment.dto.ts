@@ -71,6 +71,10 @@ export class CreateAppointmentDto {
 
   @IsOptional()
   @IsString()
+  patientPhone?: string;
+
+  @IsOptional()
+  @IsString()
   paymentAttachment?: string;
 
   @IsOptional()

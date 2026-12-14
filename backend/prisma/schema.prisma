@@ -140,6 +140,10 @@ model Appointment {
   symptoms               String?  @db.Text
   patientAge             Int?
   patientGender          Gender?
+  // The contact number entered for this specific call — the doctor calls
+  // or sends the video link to this number, which may differ from the
+  // account's own User.phone (someone else's phone, a different number).
+  patientPhone           String?
   paymentAttachment      String?  @db.Text
   paymentAttachmentType  String?
 

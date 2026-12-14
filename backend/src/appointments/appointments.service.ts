@@ -46,6 +46,7 @@ export class AppointmentsService {
         symptoms: dto.symptoms,
         patientAge: dto.patientAge,
         patientGender: dto.patientGender,
+        patientPhone: dto.patientPhone,
         paymentAttachment: dto.paymentAttachment,
         paymentAttachmentType: dto.paymentAttachmentType,
         transaction: { create: fee },

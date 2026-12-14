@@ -141,6 +141,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         patientGender: gender == 'ذكر'
             ? 'MALE'
             : (gender == 'أنثى' ? 'FEMALE' : null),
+        patientPhone: FirebaseService.normalizePhone(phoneController.text.trim()),
         paymentAttachment: paymentAttachmentUrl,
         paymentAttachmentType: paymentAttachmentType,
       );

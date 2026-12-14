@@ -44,7 +44,36 @@ export class QuestionsService {
       .where('patientId', '==', patientId)
       .orderBy('createdAt', 'desc')
       .get();
-    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as any);
+    return this.withDoctorNames(items);
+  }
+
+  // Answered questions written before doctorName started being stored at
+  // answer-time (or any that otherwise lost it) only have
+  // answeredByDoctorId — resolve those here instead of leaving them stuck
+  // showing no doctor name forever.
+  private async withDoctorNames(items: any[]) {
+    const missingIds = [
+      ...new Set(
+        items
+          .filter((q) => q.status === 'answered' && !q.doctorName && q.answeredByDoctorId)
+          .map((q) => q.answeredByDoctorId as string),
+      ),
+    ];
+    if (missingIds.length === 0) return items;
+
+    const doctors = await this.prisma.doctorProfile.findMany({
+      where: { id: { in: missingIds } },
+      include: { user: true },
+    });
+    const nameById = new Map(
+      doctors.map((d) => [d.id, d.displayName || d.user.name]),
+    );
+    return items.map((q) =>
+      q.status === 'answered' && !q.doctorName && q.answeredByDoctorId
+        ? { ...q, doctorName: nameById.get(q.answeredByDoctorId) ?? q.doctorName }
+        : q,
+    );
   }
 
   // Any doctor of the matching specialty can pick up and answer a
@@ -79,6 +108,7 @@ export class QuestionsService {
   ) {
     const doctor = await this.prisma.doctorProfile.findUnique({
       where: { userId: doctorUserId },
+      include: { user: true },
     });
     if (!doctor) throw new NotFoundException('No doctor profile yet');
 
@@ -91,10 +121,16 @@ export class QuestionsService {
       throw new ConflictException('This question has already been answered');
     }
 
+    // Stored at answer-time (like patientName is at ask-time) so the
+    // patient's question list doesn't need a Postgres join just to show
+    // who answered.
+    const doctorName = doctor.displayName || doctor.user.name;
+
     await ref.update({
       answer: dto.answer,
       status: 'answered',
       answeredByDoctorId: doctor.id,
+      doctorName,
       answeredAt: FieldValue.serverTimestamp(),
     });
     const updated = await ref.get();

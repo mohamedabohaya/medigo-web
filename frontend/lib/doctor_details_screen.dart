@@ -31,7 +31,6 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   String get price => FirebaseService.servicePrice(widget.doctor, widget.serviceType);
   double get ratingAvg => ((widget.doctor['ratingAvg'] ?? 0) as num).toDouble();
   int get ratingCount => ((widget.doctor['ratingCount'] ?? 0) as num).toInt();
-  int get visitorsCount => ((widget.doctor['visitorsCount'] ?? 0) as num).toInt();
   String get waitingTime => (widget.doctor['waitingTime'] ?? 'غير محدد').toString();
   String get clinicName => (widget.doctor['clinicName'] ?? '').toString();
   String get personalImage => (widget.doctor['personalImage'] ?? '').toString();
@@ -106,7 +105,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                             const SizedBox(width: 4),
                             Text(rating == 0 ? '-' : rating.toStringAsFixed(1)),
                             const SizedBox(width: 6),
-                            Text("($visitorsCount زائر)"),
+                            Text("($ratingCount زائر)"),
                           ],
                         ),
                         const SizedBox(height: 6),

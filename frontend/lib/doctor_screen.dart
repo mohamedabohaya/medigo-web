@@ -283,7 +283,6 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     final img = (doctor['personalImage'] ?? '').toString();
     final rating = ((doctor['ratingAvg'] ?? 0) as num).toDouble();
     final ratingCount = ((doctor['ratingCount'] ?? 0) as num).toInt();
-    final visitors = ((doctor['visitorsCount'] ?? 0) as num).toInt();
     final price = FirebaseService.servicePrice(doctor, widget.serviceType);
 
     return GestureDetector(
@@ -347,8 +346,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                                   color: Colors.orange, size: 18),
                               const SizedBox(width: 4),
                               Text(rating == 0
-                                  ? '-  ·  $visitors زائر'
-                                  : '${rating.toStringAsFixed(1)}  ·  $visitors زائر'),
+                                  ? '-  ·  $ratingCount زائر'
+                                  : '${rating.toStringAsFixed(1)}  ·  $ratingCount زائر'),
                             ],
                           ),
                         ]),

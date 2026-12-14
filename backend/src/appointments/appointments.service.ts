@@ -51,7 +51,19 @@ export class AppointmentsService {
         paymentAttachmentType: dto.paymentAttachmentType,
         transaction: { create: fee },
       },
-      include: { transaction: true, patient: true },
+      include: {
+        transaction: true,
+        patient: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            birthDate: true,
+            gender: true,
+          },
+        },
+      },
     });
 
     // Fire-and-forget-ish, but awaited so failures are logged by

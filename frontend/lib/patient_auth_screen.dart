@@ -73,15 +73,25 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
         return;
       }
 
-      // Signing in to an existing account — this screen is shared by every
-      // role (Firebase auth itself doesn't care), so resolve the real
-      // destination from the account's actual role instead of assuming
-      // PATIENT.
+      // Firebase auth itself doesn't care which form was used, so reject a
+      // non-patient account explicitly instead of silently following
+      // resolveFirebaseSignedInDestination() to the doctor/admin UI.
       await AuthService.signIn(
         email: emailController.text.trim(),
         password: passwordController.text,
       );
       if (!mounted) return;
+      final kind = await resolveSignedInAccountKind();
+      if (kind != null && kind != 'PATIENT') {
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
+        setState(() {
+          error = kind == 'DOCTOR'
+              ? 'هذا البريد الإلكتروني مسجَّل كحساب طبيب، ولا يوجد لديك حساب مريض به. يمكنك إنشاء حساب مريض جديد بهذا البريد أو بريد آخر.'
+              : 'لا يوجد لديك حساب مريض بهذا البريد الإلكتروني.';
+        });
+        return;
+      }
       final destination = await resolveFirebaseSignedInDestination() ?? const MainNavigation();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(

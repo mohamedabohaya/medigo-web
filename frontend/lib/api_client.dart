@@ -423,6 +423,25 @@ class ApiException implements Exception {
   final String body;
   ApiException(this.statusCode, this.body);
 
+  /// The backend's validation-error text (NestJS's ValidationPipe returns
+  /// `{"message": ["field must be ..."]}` or a single string), joined into
+  /// one readable line — falls back to the raw body if it isn't JSON shaped
+  /// that way. Lets callers show the actual per-field reason instead of a
+  /// generic "something went wrong".
+  String get friendlyMessage {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['message'] != null) {
+        final message = decoded['message'];
+        if (message is List) return message.join('\n');
+        return message.toString();
+      }
+    } catch (_) {
+      // Not JSON, or not shaped like a Nest error response.
+    }
+    return body;
+  }
+
   @override
   String toString() => 'ApiException($statusCode): $body';
 }

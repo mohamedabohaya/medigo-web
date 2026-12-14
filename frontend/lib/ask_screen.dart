@@ -31,21 +31,41 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
     'باطنة',
   ];
 
+  void showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
+  /// Mirrors the backend's CreateQuestionDto length rules so the user gets
+  /// an instant, specific reason instead of a round-trip to the API just to
+  /// find out e.g. the description is too short.
+  String? validationError() {
+    if (selectedSpecialty == "اختر التخصص") return "يرجى اختيار التخصص";
+    if (title.text.trim().length < 3) {
+      return "عنوان السؤال يجب أن يتكون من 3 أحرف على الأقل";
+    }
+    if (description.text.trim().length < 5) {
+      return "وصف الحالة يجب أن يتكون من 5 أحرف على الأقل";
+    }
+    final ageValue = int.tryParse(age.text.trim());
+    if (age.text.trim().isEmpty) return "يرجى إدخال العمر";
+    if (ageValue == null || ageValue < 1 || ageValue > 120) {
+      return "يرجى إدخال عمر صحيح بين 1 و120";
+    }
+    return null;
+  }
+
   Future<void> submit() async {
-    if (selectedSpecialty == "اختر التخصص" ||
-        title.text.trim().isEmpty ||
-        description.text.trim().isEmpty ||
-        age.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text("يرجى تعبئة جميع الحقول واختيار التخصص"),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(16),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+    final validationMessage = validationError();
+    if (validationMessage != null) {
+      showError(validationMessage);
       return;
     }
 
@@ -62,9 +82,7 @@ class _AskDoctorScreenState extends State<AskDoctorScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر إرسال السؤال، تأكد من تسجيل الدخول.\n$e')),
-      );
+      showError(e is ApiException ? e.friendlyMessage : 'تعذر إرسال السؤال: $e');
       return;
     }
 

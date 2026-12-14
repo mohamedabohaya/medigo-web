@@ -125,31 +125,40 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
     }
     setState(() => loading = true);
 
-    await FirebaseService.createBooking({
-      'doctorId': doctorId,
-      'doctorName': doctorName,
-      'doctorSpecialty': specialty,
-      'doctorImage': doctorImage,
-      'patientName': nameController.text.trim(),
-      'patientPhone': FirebaseService.normalizePhone(phoneController.text.trim()),
-      'serviceType': 'phone',
-      'serviceTitle': 'مكالمة هاتفية',
-      'callType': callType ?? 'phone',
-      'date': selectedTimeText,
-      'appointmentDate': appointmentDate,
-      'appointmentDay': widget.selectedTime['day'] ?? '',
-      'appointmentFrom': widget.selectedTime['from'] ?? '',
-      'appointmentTo': widget.selectedTime['to'] ?? '',
-      'selectedTime': {...widget.selectedTime, 'date': appointmentDate},
-      'location': 'مكالمة هاتفية',
-      'paymentAttachment': paymentAttachmentUrl ?? '',
-      'paymentAttachmentType': paymentAttachmentType ?? '',
-      'price': price,
-      'finalAmount': '$price شيكل',
-      'patientAge': ageController.text.trim(),
-      'patientGender': gender ?? '',
-      'symptoms': symptomsController.text.trim(),
-    });
+    try {
+      await FirebaseService.createBooking({
+        'doctorId': doctorId,
+        'doctorName': doctorName,
+        'doctorSpecialty': specialty,
+        'doctorImage': doctorImage,
+        'patientName': nameController.text.trim(),
+        'patientPhone': FirebaseService.normalizePhone(phoneController.text.trim()),
+        'serviceType': 'phone',
+        'serviceTitle': 'مكالمة هاتفية',
+        'callType': callType ?? 'phone',
+        'date': selectedTimeText,
+        'appointmentDate': appointmentDate,
+        'appointmentDay': widget.selectedTime['day'] ?? '',
+        'appointmentFrom': widget.selectedTime['from'] ?? '',
+        'appointmentTo': widget.selectedTime['to'] ?? '',
+        'selectedTime': {...widget.selectedTime, 'date': appointmentDate},
+        'location': 'مكالمة هاتفية',
+        'paymentAttachment': paymentAttachmentUrl ?? '',
+        'paymentAttachmentType': paymentAttachmentType ?? '',
+        'price': price,
+        'finalAmount': '$price شيكل',
+        'patientAge': ageController.text.trim(),
+        'patientGender': gender ?? '',
+        'symptoms': symptomsController.text.trim(),
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تأكيد الحجز: $e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     setState(() => loading = false);
@@ -460,8 +469,6 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        const Text('تم اختيار صورة الدفع من المعرض', style: TextStyle(color: Colors.blue)),
       ],
     );
   }

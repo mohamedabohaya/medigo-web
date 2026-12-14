@@ -63,6 +63,30 @@ Future<Widget?> resolveFirebaseSignedInDestination() async {
   }
 }
 
+/// What kind of account (if any) this already-signed-in Firebase user
+/// actually has — 'PATIENT', 'DOCTOR', 'ADMIN', or null when it can't be
+/// determined at all. Unlike resolveFirebaseSignedInDestination(), a
+/// pending/rejected doctor applicant (no Postgres row yet) still resolves
+/// to 'DOCTOR' here, since they do have a doctor identity even without a
+/// profile — used by the two auth screens to reject a role mismatch (e.g.
+/// a doctor's email entered on the patient login form) instead of silently
+/// routing wherever the account's real role leads.
+Future<String?> resolveSignedInAccountKind() async {
+  if (FirebaseAuth.instance.currentUser == null) return null;
+  try {
+    final me = await ApiClient.getCurrentUser();
+    return me['role']?.toString();
+  } catch (_) {
+    try {
+      final request = await ApiClient.getMyDoctorRequestStatus();
+      if (request != null) return 'DOCTOR';
+    } catch (_) {
+      // API unreachable — nothing to resolve.
+    }
+    return null;
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {

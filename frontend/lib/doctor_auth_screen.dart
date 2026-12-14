@@ -62,6 +62,17 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
         password: passwordController.text,
       );
       if (!mounted) return;
+      // Reject a non-doctor account explicitly instead of silently
+      // following resolveFirebaseSignedInDestination() to the patient UI.
+      final kind = await resolveSignedInAccountKind();
+      if (kind != null && kind != 'DOCTOR') {
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
+        setState(() {
+          error = 'هذا البريد الإلكتروني مسجَّل كحساب مريض، ولا يوجد لديك حساب طبيب به. يمكنك التسجيل كطبيب بهذا البريد أو بريد آخر.';
+        });
+        return;
+      }
       final destination = await resolveFirebaseSignedInDestination() ?? const HomeScreen();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(

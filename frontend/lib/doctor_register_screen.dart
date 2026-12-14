@@ -5,14 +5,15 @@ import 'package:image_picker/image_picker.dart';
 import 'api_client.dart';
 import 'app_image_helper.dart';
 import 'doctor_waiting_screen.dart';
+import 'format_utils.dart';
 import 'responsive.dart';
 
-/// The doctor application form — submitted once, right after Firebase
-/// sign-up (see doctor_auth_screen.dart), tied to the signed-in Firebase
-/// account via its ID token. Document photos are compressed hard
-/// (maxKb: 100 each) before being sent as data-url strings, since all
-/// five plus the text fields above still have to fit in one Firestore
-/// document (1MiB cap) — see submit-doctor-request.dto.ts on the backend.
+/// The doctor application form — submitted once, right after sign-up
+/// (see doctor_auth_screen.dart), tied to the signed-in account via its
+/// login token. Document photos are re-encoded and compressed client-side
+/// (maxKb: 300 each, via FormatUtils.compressImageBytes) before being sent
+/// as data-url strings, kept well under the request body's size limit
+/// (see submit-doctor-request.dto.ts on the backend).
 class DoctorRegisterScreen extends StatefulWidget {
   final String? initialName;
   const DoctorRegisterScreen({super.key, this.initialName});
@@ -51,19 +52,19 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
     );
     if (picked == null) return;
 
-    final bytes = await picked.readAsBytes();
-    if (bytes.length > 100 * 1024) {
+    var bytes = await picked.readAsBytes();
+    final compressed = FormatUtils.compressImageBytes(bytes, maxDimension: 700, quality: 35);
+    if (compressed != null) bytes = compressed;
+    if (bytes.length > 300 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الصورة كبيرة جداً، اختر صورة أصغر من 100KB')),
+          const SnackBar(content: Text('الصورة كبيرة جداً، اختر صورة أصغر من 300KB')),
         );
       }
       return;
     }
 
-    final ext = picked.path.split('.').last.toLowerCase();
-    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
-    onPicked('data:$mime;base64,${base64Encode(bytes)}');
+    onPicked('data:image/jpeg;base64,${base64Encode(bytes)}');
   }
 
   Future<void> pickBirthDate() async {

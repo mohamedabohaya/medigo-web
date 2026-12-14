@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api_client.dart';
 import 'booking_success_screen.dart';
-import 'firebase_service.dart';
+import 'format_utils.dart';
 import 'responsive.dart';
 import 'app_image_helper.dart';
 
@@ -58,7 +58,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         }
         final phone = (user['phone'] ?? '').toString();
         if (phone.isNotEmpty) {
-          phoneController.text = FirebaseService.formatPhoneForDisplay(phone);
+          phoneController.text = FormatUtils.formatPhoneForDisplay(phone);
         }
         final g = user['gender']?.toString();
         if (g == 'MALE') gender = 'ذكر';
@@ -77,20 +77,20 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
   String get doctorName => (widget.doctor['name'] ?? widget.doctor['fullName'] ?? 'دكتور').toString();
   String get specialty => (widget.doctor['mainSpecialty'] ?? 'تخصص عام').toString();
   String get doctorImage => (widget.doctor['personalImage'] ?? '').toString();
-  String get price => FirebaseService.servicePrice(widget.doctor, 'phone');
+  String get price => FormatUtils.servicePrice(widget.doctor, 'phone');
   String get bankPalestineNumber => (widget.doctor['bankPalestineNumber'] ?? 'لم يحدد').toString();
   String get jawwalPayNumber => (widget.doctor['jawwalPayNumber'] ?? 'لم يحدد').toString();
 
   String get selectedTimeText {
-    return FirebaseService.timeStringForSelectedTime(widget.selectedTime);
+    return FormatUtils.timeStringForSelectedTime(widget.selectedTime);
   }
 
-  String get appointmentDate => FirebaseService.dateStringForSelectedTime(widget.selectedTime);
+  String get appointmentDate => FormatUtils.dateStringForSelectedTime(widget.selectedTime);
 
   // Mirrors ConfirmBookingScreen's _scheduledAtFromSelectedTime() — same
   // selectedTime shape ({day, from, to}), same backend expectation.
   DateTime _scheduledAtFromSelectedTime() {
-    final date = FirebaseService.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
+    final date = FormatUtils.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
     final match = RegExp(r'(\d{1,2}):(\d{2})\s*(ص|م)?').firstMatch(widget.selectedTime['from'] ?? '');
     var hour = 10;
     var minute = 0;
@@ -117,9 +117,9 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
   }
 
   Future<void> confirmPhoneBooking() async {
-    if (!FirebaseService.isValidLocalPhone(phoneController.text.trim())) {
+    if (!FormatUtils.isValidLocalPhone(phoneController.text.trim())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(FirebaseService.localPhoneErrorText())),
+        SnackBar(content: Text(FormatUtils.localPhoneErrorText())),
       );
       return;
     }
@@ -141,7 +141,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         patientGender: gender == 'ذكر'
             ? 'MALE'
             : (gender == 'أنثى' ? 'FEMALE' : null),
-        patientPhone: FirebaseService.normalizePhone(phoneController.text.trim()),
+        patientPhone: FormatUtils.normalizePhone(phoneController.text.trim()),
         paymentAttachment: paymentAttachmentUrl,
         paymentAttachmentType: paymentAttachmentType,
       );
@@ -371,9 +371,9 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         ),
         const SizedBox(height: 30),
         mainButton('استمرار', () {
-          if (!FirebaseService.isValidLocalPhone(phoneController.text.trim())) {
+          if (!FormatUtils.isValidLocalPhone(phoneController.text.trim())) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(FirebaseService.localPhoneErrorText())),
+              SnackBar(content: Text(FormatUtils.localPhoneErrorText())),
             );
             return;
           }
@@ -439,7 +439,9 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
 
     if (picked == null) return;
 
-    final bytes = await picked.readAsBytes();
+    var bytes = await picked.readAsBytes();
+    final compressed = FormatUtils.compressImageBytes(bytes);
+    if (compressed != null) bytes = compressed;
     if (bytes.length > 700 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -545,7 +547,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
               infoRow('اسم الدكتور', doctorName),
               infoRow('تاريخ الحجز', appointmentDate),
               infoRow('موعد المكالمة', selectedTimeText),
-              infoRow('رقم الجوال', FirebaseService.formatPhoneForDisplay(phoneController.text.trim())),
+              infoRow('رقم الجوال', FormatUtils.formatPhoneForDisplay(phoneController.text.trim())),
               infoRow('نوع المكالمة', callType == 'video' ? 'مكالمة فيديو' : 'مكالمة صوتية'),
               infoRow('سعر الكشف', '$price شيكل'),
             ],

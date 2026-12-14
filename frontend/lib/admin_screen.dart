@@ -126,6 +126,14 @@ class _AdminScreenState extends State<AdminScreen> {
           title: const Text('لوحة تحكم الأدمن'),
           centerTitle: true,
           actions: [
+            // RefreshIndicator's pull-to-refresh gesture is unreliable with
+            // a mouse on web — this is the only reliable way to see newly
+            // submitted doctor requests without a full page reload.
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'تحديث',
+              onPressed: loading ? null : load,
+            ),
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () async {

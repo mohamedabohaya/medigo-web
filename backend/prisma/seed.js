@@ -1,7 +1,9 @@
 // Optional: inserts one demo doctor so there's something to see in the
-// Flutter Web app without waiting on a real Firebase signup/approval flow.
+// Flutter Web app without waiting on a real sign-up/approval flow.
 // Synthetic data only — matches "use synthetic demonstration data" from
-// the brief. Safe to run more than once (upserts on firebaseUid).
+// the brief. Safe to run more than once (upserts on email). No password
+// is set, so this account stays display-only — it was never able to sign
+// in even before this migration (its old firebaseUid was fake too).
 require('dotenv').config();
 const { PrismaClient, Role } = require('@prisma/client');
 
@@ -9,10 +11,10 @@ const prisma = new PrismaClient();
 
 async function main() {
   const doctorUser = await prisma.user.upsert({
-    where: { firebaseUid: 'demo-doctor-uid' },
+    where: { email: 'demo-doctor@medigo.app' },
     update: {},
     create: {
-      firebaseUid: 'demo-doctor-uid',
+      email: 'demo-doctor@medigo.app',
       role: Role.DOCTOR,
       name: 'د. سارة أحمد',
       phone: '0599112233',

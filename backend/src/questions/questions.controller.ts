@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { Role } from '@prisma/client';
+import { Public } from '../auth/public.decorator';
 import { Roles } from '../auth/roles.decorator';
 import { AnswerQuestionDto } from './dto/answer-question.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
@@ -13,7 +14,7 @@ export class QuestionsController {
   @Roles(Role.PATIENT)
   @Post()
   ask(@Req() req: Request, @Body() dto: CreateQuestionDto) {
-    return this.questionsService.ask(req.user!.id, req.user!.name, dto);
+    return this.questionsService.ask(req.user!.id, dto);
   }
 
   @Roles(Role.PATIENT)
@@ -36,5 +37,13 @@ export class QuestionsController {
     @Body() dto: AnswerQuestionDto,
   ) {
     return this.questionsService.answer(req.user!.id, id, dto);
+  }
+
+  // Public — a doctor's answered Q&A is part of their public profile,
+  // shown on doctor_details_screen.dart to any visitor.
+  @Public()
+  @Get('doctor/:doctorId/answered')
+  listAnswered(@Param('doctorId') doctorId: string) {
+    return this.questionsService.listAnsweredForDoctor(doctorId);
   }
 }

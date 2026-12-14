@@ -1,46 +1,22 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { FieldValue } from 'firebase-admin/firestore';
-import { FirestoreService } from '../firebase/firestore.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { SubmitDoctorRequestDto } from './dto/submit-doctor-request.dto';
 
-const DOCTOR_REQUESTS_COLLECTION = 'doctorRequests';
-
 // The applicant-facing half of the doctor-application flow — AdminModule
-// is the reviewer-facing half (list/bulk-approve/bulk-reject). Lives in
-// Firestore, not Postgres: a one-off application form, not relational,
-// queried-often business data. A real Postgres User row only exists once
-// an admin approves it (see AdminService.bulkApprove).
+// is the reviewer-facing half (list/bulk-approve/bulk-reject).
 @Injectable()
 export class DoctorRequestsService {
-  constructor(private readonly firestore: FirestoreService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  // No orderBy here on purpose — a `where` + `orderBy` on different fields
-  // needs a Firestore composite index (see QuestionsService), and one
-  // applicant has at most a handful of requests (resubmission after a
-  // rejection), so sorting the few results in memory avoids that entirely.
-  async findLatestForUid(firebaseUid: string) {
-    const snapshot = await this.firestore.db
-      .collection(DOCTOR_REQUESTS_COLLECTION)
-      .where('firebaseUid', '==', firebaseUid)
-      .limit(10)
-      .get();
-    if (snapshot.empty) return null;
-
-    const docs = snapshot.docs
-      .map((d) => ({ id: d.id, ...d.data() }) as any)
-      .sort(
-        (a, b) =>
-          (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
-      );
-    return docs[0];
+  findLatestForUser(userId: string) {
+    return this.prisma.doctorRequest.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  async submit(
-    firebaseUid: string,
-    email: string | undefined,
-    dto: SubmitDoctorRequestDto,
-  ) {
-    const existing = await this.findLatestForUid(firebaseUid);
+  async submit(userId: string, dto: SubmitDoctorRequestDto) {
+    const existing = await this.findLatestForUser(userId);
     if (existing) {
       if (existing.status === 'pending') return existing;
       if (existing.status === 'approved') {
@@ -51,16 +27,8 @@ export class DoctorRequestsService {
       // Rejected — fall through and let them submit a fresh application.
     }
 
-    const ref = await this.firestore.db
-      .collection(DOCTOR_REQUESTS_COLLECTION)
-      .add({
-        ...dto,
-        firebaseUid,
-        email: email ?? null,
-        status: 'pending',
-        createdAt: FieldValue.serverTimestamp(),
-      });
-    const snap = await ref.get();
-    return { id: ref.id, ...snap.data() };
+    return this.prisma.doctorRequest.create({
+      data: { ...dto, userId, status: 'pending' },
+    });
   }
 }

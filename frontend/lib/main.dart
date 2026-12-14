@@ -1,37 +1,32 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'firebase_options.dart';
 
+import 'admin_login_screen.dart';
 import 'admin_screen.dart';
 import 'api_client.dart';
 import 'doctor_auth_screen.dart';
-import 'firebase_service.dart';
-import 'doctor_profile_setup_screen.dart';
 import 'doctor_dashboard_screen.dart';
 import 'doctor_rejected_screen.dart';
 import 'doctor_approved_screen.dart';
 import 'doctor_waiting_screen.dart';
-import 'login_screen.dart';
 import 'navigation.dart';
 import 'patient_auth_screen.dart';
 import 'session_manager.dart';
 
 /// Shared by SplashScreen's startup check, DoctorAuthScreen/PatientAuthScreen
 /// (right after a real sign-in), and DoctorWaitingScreen's "refresh" button —
-/// the one place that turns "there's a signed-in Firebase user" into "which
+/// the one place that turns "there's a signed-in account" into "which
 /// screen should they land on", for every role the real API now backs.
 /// Returns null when nothing matched (e.g. the API being unreachable), so
-/// callers can fall back to their own legacy checks.
+/// callers can fall back to HomeScreen.
 Future<Widget?> resolveFirebaseSignedInDestination() async {
-  if (FirebaseAuth.instance.currentUser == null) return null;
+  if (await SessionManager.getToken() == null) return null;
   try {
     final me = await ApiClient.getCurrentUser();
-    if (me['role'] == 'PATIENT') return const MainNavigation();
-    if (me['role'] == 'ADMIN') return const AdminScreen();
-    if (me['role'] == 'DOCTOR') {
+    final role = me['role']?.toString();
+    if (role == 'ADMIN') return const AdminScreen();
+    if (role == 'DOCTOR') {
       try {
         await ApiClient.getOwnDoctorProfile();
         return const DoctorDashboardScreen();
@@ -43,10 +38,10 @@ Future<Widget?> resolveFirebaseSignedInDestination() async {
         return const DoctorApprovedScreen();
       }
     }
-    return null;
-  } catch (_) {
-    // No Postgres row yet — most likely a doctor applicant whose
-    // application is still pending or was rejected.
+    // role == 'PATIENT' here — but that's also every doctor applicant's
+    // role until an admin approves them (see AuthService.register), so a
+    // pending/rejected application still has to be checked before
+    // defaulting to the normal patient UI.
     try {
       final request = await ApiClient.getMyDoctorRequestStatus();
       if (request != null) {
@@ -57,43 +52,55 @@ Future<Widget?> resolveFirebaseSignedInDestination() async {
         }
       }
     } catch (_) {
-      // API unreachable — nothing to resolve.
+      // Couldn't check — fall through to the normal patient UI.
     }
+    return const MainNavigation();
+  } catch (_) {
+    // API unreachable — nothing to resolve.
     return null;
   }
 }
 
-/// What kind of account (if any) this already-signed-in Firebase user
-/// actually has — 'PATIENT', 'DOCTOR', 'ADMIN', or null when it can't be
-/// determined at all. Unlike resolveFirebaseSignedInDestination(), a
-/// pending/rejected doctor applicant (no Postgres row yet) still resolves
-/// to 'DOCTOR' here, since they do have a doctor identity even without a
-/// profile — used by the two auth screens to reject a role mismatch (e.g.
-/// a doctor's email entered on the patient login form) instead of silently
-/// routing wherever the account's real role leads.
+/// What kind of account (if any) this already-signed-in user actually has
+/// — 'PATIENT', 'DOCTOR', 'ADMIN', or null when it can't be determined at
+/// all. Unlike resolveFirebaseSignedInDestination(), a pending/rejected
+/// doctor applicant still resolves to 'DOCTOR' here (via their
+/// DoctorRequest, even before an admin flips their role) — used by the
+/// auth screens to reject a role mismatch (e.g. a doctor's email entered
+/// on the patient login form) instead of silently routing wherever the
+/// account's real role leads.
 Future<String?> resolveSignedInAccountKind() async {
-  if (FirebaseAuth.instance.currentUser == null) return null;
+  if (await SessionManager.getToken() == null) return null;
   try {
     final me = await ApiClient.getCurrentUser();
-    return me['role']?.toString();
-  } catch (_) {
-    try {
-      final request = await ApiClient.getMyDoctorRequestStatus();
-      if (request != null) return 'DOCTOR';
-    } catch (_) {
-      // API unreachable — nothing to resolve.
+    final role = me['role']?.toString();
+    if (role == 'PATIENT') {
+      // Still PATIENT until an admin approves their application — but
+      // they do have a doctor identity, so treat them as 'DOCTOR' here.
+      try {
+        final request = await ApiClient.getMyDoctorRequestStatus();
+        if (request != null) return 'DOCTOR';
+      } catch (_) {
+        // Couldn't check — fall through to the real PATIENT role.
+      }
     }
+    return role;
+  } catch (_) {
     return null;
   }
 }
+
+/// The path the app was opened at (e.g. "/admin" for ".../#/admin"), read
+/// once at startup. Flutter Web's `routes` table only matches URLs that
+/// change *after* boot (a link clicked inside an already-running app); on
+/// the very first load `home: SplashScreen()` always wins regardless of
+/// the URL, so a direct visit to "/admin" needs this to be checked
+/// explicitly inside _getStartScreen() below.
+String _initialPath = '';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  } catch (_) {
-    // Firebase options must be replaced by running: flutterfire configure
-  }
+  _initialPath = Uri.base.fragment;
   runApp(const MyApp());
 }
 
@@ -124,7 +131,12 @@ class MyApp extends StatelessWidget {
       ),
       routes: {
         '/main': (_) => const MainNavigation(),
-        '/admin': (_) => const AdminScreen(),
+        // Deliberately NOT registered here: a browser URL that names a
+        // route Flutter Web finds in this table (e.g. "/admin") is used as
+        // the initial route directly, racing the Splash → Animation boot
+        // sequence below instead of waiting for it. /admin is reached
+        // only through _initialPath in _getStartScreen(), after that
+        // sequence finishes.
       },
       home: const SplashScreen(),
     );
@@ -217,73 +229,12 @@ class _AnimationScreenState extends State<AnimationScreen>
   }
 
   Future<Widget> _getStartScreen() async {
-    // Real Firebase session first (patients and doctors — see
-    // patient_auth_screen.dart / doctor_auth_screen.dart). A signed-in
-    // Firebase account that resolveFirebaseSignedInDestination can't place
-    // (e.g. an ADMIN, or the API being unreachable) falls through to the
-    // legacy checks below rather than getting stuck.
+    // Real signed-in session first (patients, doctors and admins — see
+    // patient_auth_screen.dart / doctor_auth_screen.dart / admin_login_screen.dart).
     final realDestination = await resolveFirebaseSignedInDestination();
     if (realDestination != null) return realDestination;
 
-    final savedDoctorPhone = await SessionManager.getLoggedInDoctorPhone();
-    final savedDoctorRequestId = await SessionManager.getLoggedInDoctorRequestId();
-
-    if (savedDoctorPhone != null && savedDoctorPhone.isNotEmpty) {
-      final doctorRequest = savedDoctorRequestId != null && savedDoctorRequestId.isNotEmpty
-          ? await FirebaseService.getDoctorRequestById(savedDoctorRequestId)
-          : await FirebaseService.getDoctorRequestByPhone(savedDoctorPhone);
-
-      if (doctorRequest != null) {
-        final requestId = doctorRequest['id']?.toString();
-        final phone = doctorRequest['phone']?.toString() ?? savedDoctorPhone;
-        final status = doctorRequest['status']?.toString() ?? 'pending';
-
-        if (status == 'approved') {
-          final profile = await FirebaseService.getDoctorProfile(
-            doctorRequestId: requestId,
-            phone: phone,
-          );
-
-          if (profile == null) {
-            return DoctorProfileSetupScreen(
-              doctorRequestId: requestId,
-              phone: phone,
-            );
-          }
-
-          return DoctorDashboardScreen(
-            doctorRequestId: requestId,
-            phone: phone,
-          );
-        }
-
-        if (status == 'rejected') {
-          final seenRejected = await SessionManager.hasSeenDoctorStatus(
-            phone: phone,
-            status: 'rejected',
-          );
-          if (!seenRejected) {
-            await SessionManager.markDoctorStatusSeen(
-              phone: phone,
-              status: 'rejected',
-            );
-            return DoctorRejectedScreen(
-              reason: doctorRequest['rejectionReason']?.toString(),
-            );
-          }
-          await SessionManager.logoutDoctor();
-          return const HomeScreen();
-        }
-
-        await SessionManager.markDoctorStatusSeen(phone: phone, status: 'pending');
-        return DoctorWaitingScreen(doctorId: requestId);
-      }
-
-      await SessionManager.logoutDoctor();
-    }
-
-    final savedPhone = await SessionManager.getLoggedInPhone();
-    if (savedPhone != null) return const MainNavigation();
+    if (_initialPath == '/admin') return const AdminLoginScreen();
 
     return const HomeScreen();
   }

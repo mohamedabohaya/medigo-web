@@ -1,50 +1,24 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Req,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { Public } from '../auth/public.decorator';
-import { extractBearerToken } from '../common/extract-bearer-token';
-import { FirebaseTokenService } from '../firebase/firebase-token.service';
 import { SubmitDoctorRequestDto } from './dto/submit-doctor-request.dto';
 import { DoctorRequestsService } from './doctor-requests.service';
 
-// Both routes are @Public() for the same reason as UsersController.register:
-// a doctor applicant has no Postgres row yet (one is only created on
-// admin approval), so FirebaseAuthGuard's normal lookup would reject them.
-// Each route still verifies the ID token itself.
+// A regular authenticated route now — every account has a real Postgres
+// row from the moment it registers (see AuthService), so there's no more
+// "no matching profile yet" gap to work around with @Public().
 @Controller('doctor-requests')
 export class DoctorRequestsController {
   constructor(
     private readonly doctorRequestsService: DoctorRequestsService,
-    private readonly tokenService: FirebaseTokenService,
   ) {}
 
-  @Public()
   @Post()
-  async submit(@Req() req: Request, @Body() dto: SubmitDoctorRequestDto) {
-    const { uid, email } = await this.verify(req);
-    return this.doctorRequestsService.submit(uid, email, dto);
+  submit(@Req() req: Request, @Body() dto: SubmitDoctorRequestDto) {
+    return this.doctorRequestsService.submit(req.user!.id, dto);
   }
 
-  @Public()
   @Get('me')
-  async mine(@Req() req: Request) {
-    const { uid } = await this.verify(req);
-    return this.doctorRequestsService.findLatestForUid(uid);
-  }
-
-  private async verify(req: Request) {
-    const token = extractBearerToken(req);
-    if (!token) {
-      throw new UnauthorizedException(
-        'Missing Authorization: Bearer <token> header',
-      );
-    }
-    return this.tokenService.verify(token);
+  mine(@Req() req: Request) {
+    return this.doctorRequestsService.findLatestForUser(req.user!.id);
   }
 }

@@ -5,21 +5,13 @@ import 'doctor_adapter.dart';
 import 'doctor_dashboard_adapter.dart';
 import 'main.dart';
 import 'doctor_profile_setup_screen.dart';
-import 'firebase_service.dart';
-import 'session_manager.dart';
+import 'format_utils.dart';
 import 'app_image_helper.dart';
 import 'doctor_appointment_details_screen.dart';
 import 'responsive.dart';
 
 class DoctorDashboardScreen extends StatefulWidget {
-  final String? doctorRequestId;
-  final String? phone;
-
-  const DoctorDashboardScreen({
-    super.key,
-    this.doctorRequestId,
-    this.phone,
-  });
+  const DoctorDashboardScreen({super.key});
 
   @override
   State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
@@ -109,7 +101,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
     if (confirm != true) return;
 
-    await SessionManager.logoutDoctor();
     await AuthService.signOut();
     if (!mounted) return;
     Navigator.pushReplacement(
@@ -186,10 +177,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => DoctorProfileSetupScreen(
-                      doctorRequestId: widget.doctorRequestId,
-                      phone: widget.phone,
-                    ),
+                    builder: (_) => const DoctorProfileSetupScreen(),
                   ),
                 );
               },
@@ -414,8 +402,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => DoctorProfileSetupScreen(
-                    doctorRequestId: widget.doctorRequestId,
-                    phone: widget.phone,
                     existingProfile: profile,
                   ),
                 ),
@@ -703,8 +689,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
 
   Future<void> showBookingDetails(Map<String, dynamic> item) async {
     final patientPhone = item['patientPhone']?.toString() ?? '';
-    final patient = await FirebaseService.getUserByPhone(patientPhone);
-    if (!mounted) return;
     final type = item['serviceType']?.toString() ?? 'clinic';
     final attachment = item['paymentAttachment']?.toString() ??
         item['paymentImage']?.toString() ??
@@ -723,10 +707,9 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                infoLine('اسم المريض', item['patientName'] ?? patient?['name']),
-                infoLine('العمر',
-                    item['patientAge'] ?? calcAge(patient?['birthdate'])),
-                infoLine('النوع', item['patientGender'] ?? patient?['gender']),
+                infoLine('اسم المريض', item['patientName']),
+                infoLine('العمر', item['patientAge']),
+                infoLine('النوع', item['patientGender']),
                 infoLine('رقم الهاتف', formatPhoneForDisplay(patientPhone)),
                 infoLine(
                     'نوع الحجز',
@@ -740,7 +723,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 infoLine(
                     'سعر الكشف',
                     formatAmount(item['price'] ??
-                        FirebaseService.servicePrice(profile ?? {},
+                        FormatUtils.servicePrice(profile ?? {},
                             item['serviceType']?.toString() ?? 'clinic'))),
                 if (type == 'home' &&
                     (item['patientAddress'] ?? '').toString().isNotEmpty)
@@ -797,7 +780,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   }
 
   String formatPhoneForDisplay(String phone) =>
-      FirebaseService.formatPhoneForDisplay(phone);
+      FormatUtils.formatPhoneForDisplay(phone);
 
   Widget infoLine(String title, dynamic value) {
     final text = value == null || value.toString().trim().isEmpty

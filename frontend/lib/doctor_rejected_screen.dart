@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'auth_service.dart';
 import 'main.dart';
 import 'responsive.dart';
-import 'session_manager.dart';
 
 class DoctorRejectedScreen extends StatelessWidget {
   final String? reason;
@@ -77,7 +76,6 @@ class DoctorRejectedScreen extends StatelessWidget {
                     ),
                   ),
                   onPressed: () async {
-                    await SessionManager.logoutDoctor();
                     await AuthService.signOut();
                     if (!context.mounted) return;
                     Navigator.pushAndRemoveUntil(

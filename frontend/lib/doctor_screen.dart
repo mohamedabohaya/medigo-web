@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'doctor_adapter.dart';
 import 'doctor_details_screen.dart';
-import 'firebase_service.dart';
+import 'format_utils.dart';
 import 'app_image_helper.dart';
 import 'responsive.dart';
 
@@ -127,14 +127,14 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
                       int compareBy(String filter) {
                         if (filter == 'price_low')
-                          return parseNum(FirebaseService.servicePrice(
+                          return parseNum(FormatUtils.servicePrice(
                                   a, widget.serviceType))
-                              .compareTo(parseNum(FirebaseService.servicePrice(
+                              .compareTo(parseNum(FormatUtils.servicePrice(
                                   b, widget.serviceType)));
                         if (filter == 'price_high')
-                          return parseNum(FirebaseService.servicePrice(
+                          return parseNum(FormatUtils.servicePrice(
                                   b, widget.serviceType))
-                              .compareTo(parseNum(FirebaseService.servicePrice(
+                              .compareTo(parseNum(FormatUtils.servicePrice(
                                   a, widget.serviceType)));
                         if (filter == 'waiting_low')
                           return parseNum(a['waitingTime'])
@@ -283,7 +283,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     final img = (doctor['personalImage'] ?? '').toString();
     final rating = ((doctor['ratingAvg'] ?? 0) as num).toDouble();
     final ratingCount = ((doctor['ratingCount'] ?? 0) as num).toInt();
-    final price = FirebaseService.servicePrice(doctor, widget.serviceType);
+    final price = FormatUtils.servicePrice(doctor, widget.serviceType);
 
     return GestureDetector(
       onTap: () {

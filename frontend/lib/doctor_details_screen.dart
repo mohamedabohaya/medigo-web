@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'api_client.dart';
 import 'confirm_screen.dart';
-import 'firebase_service.dart';
+import 'format_utils.dart';
 import 'phoneConsaltent.dart';
 import 'app_image_helper.dart';
 import 'responsive.dart';
@@ -28,7 +29,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   String get subSpecialties => (widget.doctor['subSpecialties'] ?? '').toString();
   String get about => (widget.doctor['about'] ?? 'لا توجد نبذة مضافة عن الدكتور.').toString();
   String get address => (widget.doctor['fullAddress'] ?? widget.doctor['address'] ?? 'لم يتم تحديد العنوان').toString();
-  String get price => FirebaseService.servicePrice(widget.doctor, widget.serviceType);
+  String get price => FormatUtils.servicePrice(widget.doctor, widget.serviceType);
   double get ratingAvg => ((widget.doctor['ratingAvg'] ?? 0) as num).toDouble();
   int get ratingCount => ((widget.doctor['ratingCount'] ?? 0) as num).toInt();
   String get waitingTime => (widget.doctor['waitingTime'] ?? 'غير محدد').toString();
@@ -345,11 +346,11 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
     final id = (widget.doctor['id'] ?? widget.doctor['doctorId'] ?? '').toString();
     if (id.isEmpty) return const SizedBox();
 
-    return StreamBuilder(
-      stream: FirebaseService.answeredQuestionsForDoctor(id),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: ApiClient.getAnsweredQuestionsForDoctor(id),
       builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        if (docs.isEmpty) return const SizedBox();
+        final questions = snapshot.data ?? [];
+        if (questions.isEmpty) return const SizedBox();
 
         return Container(
           width: double.infinity,
@@ -360,8 +361,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
             children: [
               const Text('أسئلة أجاب عنها الدكتور', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
               const SizedBox(height: 10),
-              ...docs.map((d) {
-                final q = d.data() as Map<String, dynamic>;
+              ...questions.map((q) {
                 return Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 10),
@@ -373,7 +373,7 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(q['question']?.toString() ?? q['title']?.toString() ?? 'سؤال طبي', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(q['title']?.toString() ?? 'سؤال طبي', style: const TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
                       Text(q['answer']?.toString() ?? '', style: const TextStyle(height: 1.5)),
                     ],

@@ -1,8 +1,8 @@
 import { IsOptional, IsString, MinLength } from 'class-validator';
 
-// Email and the Firebase UID are never taken from the client — they come
-// from the verified Firebase ID token itself (see DoctorRequestsController),
-// the same principle as RegisterUserDto for patients.
+// userId is never taken from the client — it comes from the authenticated
+// request (req.user, set by JwtAuthGuard), same principle as everywhere
+// else a request acts on "my own" data.
 export class SubmitDoctorRequestDto {
   @IsString()
   @MinLength(2)
@@ -45,9 +45,8 @@ export class SubmitDoctorRequestDto {
   currentWork?: string;
 
   // Data-URL strings, heavily compressed client-side (see
-  // doctor_register_screen.dart) — Firestore caps a document at 1MiB, so
-  // these stay small enough that five of them plus the text fields above
-  // comfortably fit in one doctorRequests document.
+  // doctor_register_screen.dart) — kept well under the request body's
+  // 5mb limit (see main.ts) even with all five stored as @db.Text.
   @IsOptional()
   @IsString()
   personalPhoto?: string;

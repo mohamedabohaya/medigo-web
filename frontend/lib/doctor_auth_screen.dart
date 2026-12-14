@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
 import 'auth_service.dart';
 import 'doctor_register_screen.dart';
 import 'home_screen.dart';
@@ -9,9 +9,9 @@ import 'responsive.dart';
 /// Real email/password sign-up/sign-in for doctors — replaces the phone +
 /// "1234" OTP flow (otp_screen.dart / doctor_register_screen.dart's old
 /// phone-based entry) for this role, mirroring patient_auth_screen.dart.
-/// Sign-up only creates the Firebase account; it does not create a
-/// Postgres row (a doctor only gets one once an admin approves their
-/// application — see doctor_register_screen.dart and AdminService).
+/// Sign-up creates a normal PATIENT account, same as patient_auth_screen —
+/// becoming a DOCTOR only happens once an admin approves the application
+/// submitted next, in doctor_register_screen.dart (see AdminService).
 class DoctorAuthScreen extends StatefulWidget {
   const DoctorAuthScreen({super.key});
 
@@ -43,9 +43,10 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
     });
     try {
       if (isRegistering) {
-        await AuthService.registerFirebaseOnly(
+        await AuthService.register(
           email: emailController.text.trim(),
           password: passwordController.text,
+          name: nameController.text.trim(),
         );
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -66,7 +67,7 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
       // following resolveFirebaseSignedInDestination() to the patient UI.
       final kind = await resolveSignedInAccountKind();
       if (kind != null && kind != 'DOCTOR') {
-        await FirebaseAuth.instance.signOut();
+        await AuthService.signOut();
         if (!mounted) return;
         setState(() {
           error = 'هذا البريد الإلكتروني مسجَّل كحساب مريض، ولا يوجد لديك حساب طبيب به. يمكنك التسجيل كطبيب بهذا البريد أو بريد آخر.';
@@ -80,7 +81,7 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
         MaterialPageRoute(builder: (_) => destination),
         (route) => false,
       );
-    } on FirebaseAuthException catch (e) {
+    } on ApiException catch (e) {
       setState(() => error = AuthService.messageFor(e));
     } catch (e) {
       setState(() => error = 'تعذر الاتصال بالخادم، تأكد من تشغيله.\n$e');

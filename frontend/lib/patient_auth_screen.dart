@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
 import 'auth_service.dart';
 import 'main.dart';
 import 'navigation.dart';
@@ -73,7 +73,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
         return;
       }
 
-      // Firebase auth itself doesn't care which form was used, so reject a
+      // Signing in itself doesn't care which form was used, so reject a
       // non-patient account explicitly instead of silently following
       // resolveFirebaseSignedInDestination() to the doctor/admin UI.
       await AuthService.signIn(
@@ -83,7 +83,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
       if (!mounted) return;
       final kind = await resolveSignedInAccountKind();
       if (kind != null && kind != 'PATIENT') {
-        await FirebaseAuth.instance.signOut();
+        await AuthService.signOut();
         if (!mounted) return;
         setState(() {
           error = kind == 'DOCTOR'
@@ -99,7 +99,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
         MaterialPageRoute(builder: (_) => destination),
         (route) => false,
       );
-    } on FirebaseAuthException catch (e) {
+    } on ApiException catch (e) {
       setState(() => error = AuthService.messageFor(e));
     } catch (e) {
       setState(() => error = 'تعذر الاتصال بالخادم، تأكد من تشغيله.\n$e');

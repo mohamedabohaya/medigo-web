@@ -1,92 +1,15 @@
 import 'package:flutter/material.dart';
-import 'doctor_dashboard_screen.dart';
 import 'doctor_profile_setup_screen.dart';
-import 'firebase_service.dart';
-import 'session_manager.dart';
 
-class DoctorApprovedScreen extends StatefulWidget {
-  final String? doctorId;
-  final String? phone;
+class DoctorApprovedScreen extends StatelessWidget {
+  const DoctorApprovedScreen({super.key});
 
-  const DoctorApprovedScreen({super.key, this.doctorId, this.phone});
-
-  @override
-  State<DoctorApprovedScreen> createState() => _DoctorApprovedScreenState();
-}
-
-class _DoctorApprovedScreenState extends State<DoctorApprovedScreen> {
-  bool loading = false;
-
-  Future<void> goNext() async {
-    setState(() => loading = true);
-    try {
-      // Real Firebase/API flow (doctorId and phone are both null): the
-      // caller already knows there's no profile yet, so just go set one up.
-      if (widget.doctorId == null && (widget.phone ?? '').isEmpty) {
-        if (!mounted) return;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const DoctorProfileSetupScreen()),
-          (route) => false,
-        );
-        return;
-      }
-
-      if ((widget.phone ?? '').isNotEmpty) {
-        await SessionManager.saveDoctorLogin(
-          phone: widget.phone!,
-          doctorRequestId: widget.doctorId,
-        );
-        await SessionManager.markDoctorStatusSeen(
-          phone: widget.phone!,
-          status: 'approved',
-        );
-      }
-      final profile = await FirebaseService.getDoctorProfile(
-        doctorRequestId: widget.doctorId,
-        phone: widget.phone,
-      );
-
-      if (!mounted) return;
-
-      if (profile == null) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => DoctorProfileSetupScreen(
-              doctorRequestId: widget.doctorId,
-              phone: widget.phone,
-            ),
-          ),
-          (route) => false,
-        );
-      } else {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => DoctorDashboardScreen(
-              doctorRequestId: widget.doctorId,
-              phone: widget.phone,
-            ),
-          ),
-          (route) => false,
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DoctorProfileSetupScreen(
-            doctorRequestId: widget.doctorId,
-            phone: widget.phone,
-          ),
-        ),
-        (route) => false,
-      );
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
+  void goNext(BuildContext context) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const DoctorProfileSetupScreen()),
+      (route) => false,
+    );
   }
 
   @override
@@ -153,17 +76,15 @@ class _DoctorApprovedScreenState extends State<DoctorApprovedScreen> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  onPressed: loading ? null : goNext,
-                  child: loading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'متابعة',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  onPressed: () => goNext(context),
+                  child: const Text(
+                    'متابعة',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ),
             ],

@@ -83,8 +83,7 @@ export class CreateDoctorProfileDto {
   jawwalPayNumber?: string;
 
   // Data-URL strings (image_picker on the frontend already compresses
-  // before sending) — Postgres has no document-size cap like Firestore,
-  // so these are stored as-is rather than pushed to object storage.
+  // before sending) — stored as-is rather than pushed to object storage.
   @IsOptional()
   @IsString()
   personalImage?: string;

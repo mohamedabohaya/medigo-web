@@ -9,7 +9,7 @@ import { Role } from '@prisma/client';
 import { Request } from 'express';
 import { ROLES_KEY } from './roles.decorator';
 
-// Runs after FirebaseAuthGuard (order matters — see app.module.ts), so
+// Runs after JwtAuthGuard (order matters — see auth.module.ts), so
 // request.user is already the Postgres row with a real `role` column.
 // This is the actual "server-side role-based authorization" the spec asks
 // for — a route hidden in the UI but reachable without this guard would

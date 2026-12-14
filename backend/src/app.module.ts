@@ -3,7 +3,6 @@ import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
-import { FirebaseAdminModule } from './firebase/firebase-admin.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { DoctorsModule } from './doctors/doctors.module';
@@ -21,7 +20,6 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
-    FirebaseAdminModule,
     NotificationsModule,
     GeocodingModule,
     UsersModule,

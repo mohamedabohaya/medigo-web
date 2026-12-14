@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api_client.dart';
-import 'firebase_service.dart';
+import 'format_utils.dart';
 import 'app_image_helper.dart';
 import 'responsive.dart';
 
@@ -40,7 +40,7 @@ class _DoctorAppointmentDetailsScreenState
     final patientGender = item['patientGender']?.toString() ?? 'غير محدد';
     final patientAge = item['patientAge']?.toString() ?? '';
     final price = formatAmount(item['price'] ??
-        FirebaseService.servicePrice(widget.doctorProfile ?? {}, type));
+        FormatUtils.servicePrice(widget.doctorProfile ?? {}, type));
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -244,7 +244,7 @@ class _DoctorAppointmentDetailsScreenState
   }
 
   String formatPhoneForDisplay(String phone) =>
-      FirebaseService.formatPhoneForDisplay(phone);
+      FormatUtils.formatPhoneForDisplay(phone);
 
   Widget row(String title, String value) {
     return Padding(

@@ -4,18 +4,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'doctor_dashboard_screen.dart';
+import 'format_utils.dart';
 import 'app_image_helper.dart';
 import 'responsive.dart';
 
 class DoctorProfileSetupScreen extends StatefulWidget {
-  final String? doctorRequestId;
-  final String? phone;
   final Map<String, dynamic>? existingProfile;
 
   const DoctorProfileSetupScreen({
     super.key,
-    this.doctorRequestId,
-    this.phone,
     this.existingProfile,
   });
 
@@ -156,7 +153,9 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     );
     if (picked == null) return null;
 
-    final bytes = await picked.readAsBytes();
+    var bytes = await picked.readAsBytes();
+    final compressed = FormatUtils.compressImageBytes(bytes);
+    if (compressed != null) bytes = compressed;
     if (bytes.length > maxKb * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -166,9 +165,7 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
       return null;
     }
 
-    final ext = picked.path.split('.').last.toLowerCase();
-    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
-    return 'data:$mime;base64,${base64Encode(bytes)}';
+    return 'data:image/jpeg;base64,${base64Encode(bytes)}';
   }
 
   Future<void> pickPersonalImage() async {

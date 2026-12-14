@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'session_manager.dart';
 
 /// The one place in the Flutter app that calls the Node.js backend.
-/// Per the proposed architecture, Flutter Web never talks to Firestore or
-/// PostgreSQL directly — every business read/write goes through this API.
+/// Flutter Web never talks to the Postgres database directly — every
+/// business read/write goes through this API.
 ///
 /// Base URL can be overridden at build/run time without touching code:
 ///   flutter run -d chrome --dart-define=API_BASE_URL=https://api.example.com
@@ -13,6 +13,45 @@ class ApiClient {
     'API_BASE_URL',
     defaultValue: 'http://localhost:3000',
   );
+
+  /// POST /auth/register — creates the account and signs it in immediately.
+  static Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    required String name,
+    String? phone,
+    String? birthDate,
+    String? gender,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/auth/register'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+        'name': name,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (birthDate != null && birthDate.isNotEmpty) 'birthDate': birthDate,
+        if (gender != null && gender.isNotEmpty) 'gender': gender,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// POST /auth/login
+  static Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/auth/login'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email, 'password': password}),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
 
   /// GET /doctors — public search with real filter/sort/pagination.
   /// Returns the raw `{items, total, page, pageSize}` the backend sends.
@@ -42,28 +81,6 @@ class ApiClient {
   /// GET /doctors/:id
   static Future<Map<String, dynamic>> getDoctorById(String id) async {
     final response = await http.get(Uri.parse('$baseUrl/doctors/$id'));
-    _checkOk(response);
-    return jsonDecode(response.body) as Map<String, dynamic>;
-  }
-
-  /// POST /users/register — called once, right after Firebase sign-up,
-  /// with the fresh ID token. Safe to call again (idempotent server-side).
-  static Future<Map<String, dynamic>> registerUser({
-    required String name,
-    String? phone,
-    String? birthDate,
-    String? gender, // MALE | FEMALE
-  }) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/users/register'),
-      headers: await _authHeaders(contentType: true),
-      body: jsonEncode({
-        'name': name,
-        if (phone != null) 'phone': phone,
-        if (birthDate != null && birthDate.isNotEmpty) 'birthDate': birthDate,
-        if (gender != null && gender.isNotEmpty) 'gender': gender,
-      }),
-    );
     _checkOk(response);
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
@@ -144,8 +161,7 @@ class ApiClient {
 
   /// POST /questions — "Ask a Doctor". Any doctor of the matching
   /// specialty can later pick it up and answer (see QuestionsService on
-  /// the backend); it lives in Firestore, not Postgres — a one-off,
-  /// variable-shape thread, not relational business data.
+  /// the backend).
   static Future<Map<String, dynamic>> askQuestion({
     required String specialty,
     required String title,
@@ -271,6 +287,18 @@ class ApiClient {
     _checkOk(response);
   }
 
+  /// GET /questions/doctor/:doctorId/answered — public, shown on a
+  /// doctor's own profile page to any visitor (doctor_details_screen.dart).
+  static Future<List<Map<String, dynamic>>> getAnsweredQuestionsForDoctor(
+    String doctorId,
+  ) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/questions/doctor/$doctorId/answered'),
+    );
+    _checkOk(response);
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
   /// GET /dashboard/doctor/me — real aggregate indicators, not a static list.
   static Future<Map<String, dynamic>> getDoctorDashboard() async {
     final response = await http.get(
@@ -291,7 +319,7 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  /// GET /admin/doctor-requests — pending doctor applications from Firestore.
+  /// GET /admin/doctor-requests — pending doctor applications.
   static Future<List<Map<String, dynamic>>> getPendingDoctorRequests() async {
     final response = await http.get(
       Uri.parse('$baseUrl/admin/doctor-requests'),
@@ -333,8 +361,8 @@ class ApiClient {
   }
 
   /// POST /doctor-requests — submits a real doctor application tied to the
-  /// signed-in Firebase account. No Postgres row exists for this account
-  /// yet — that only happens once an admin bulk-approves it.
+  /// signed-in account. Becoming a DOCTOR only happens once an admin
+  /// bulk-approves it (see AdminService).
   static Future<Map<String, dynamic>> submitDoctorRequest({
     required String name,
     required String specialty,
@@ -377,8 +405,8 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  /// GET /doctor-requests/me — the signed-in Firebase account's own latest
-  /// doctor application (pending/approved/rejected), or null if it never
+  /// GET /doctor-requests/me — the signed-in account's own latest doctor
+  /// application (pending/approved/rejected), or null if it never
   /// submitted one.
   static Future<Map<String, dynamic>?> getMyDoctorRequestStatus() async {
     final response = await http.get(
@@ -419,7 +447,7 @@ class ApiClient {
 
   static Future<Map<String, String>> _authHeaders(
       {bool contentType = false}) async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    final token = await SessionManager.getToken();
     return {
       if (token != null) 'Authorization': 'Bearer $token',
       if (contentType) 'Content-Type': 'application/json',

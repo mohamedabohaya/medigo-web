@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'api_client.dart';
 import 'booking_success_screen.dart';
-import 'firebase_service.dart';
+import 'format_utils.dart';
 import 'responsive.dart';
 import 'app_image_helper.dart';
 
@@ -64,7 +64,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
         }
         final phone = (user['phone'] ?? '').toString();
         if (phone.isNotEmpty) {
-          phoneController.text = FirebaseService.formatPhoneForDisplay(phone);
+          phoneController.text = FormatUtils.formatPhoneForDisplay(phone);
         }
       });
     } catch (_) {
@@ -77,15 +77,15 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
   String get specialty => (widget.doctor['mainSpecialty'] ?? 'تخصص عام').toString();
   String get doctorImage => (widget.doctor['personalImage'] ?? '').toString();
   String get clinicAddress => (widget.doctor['fullAddress'] ?? widget.doctor['address'] ?? 'لم يتم تحديد العنوان').toString();
-  String get price => FirebaseService.servicePrice(widget.doctor, widget.serviceType);
+  String get price => FormatUtils.servicePrice(widget.doctor, widget.serviceType);
 
   String get serviceTitle => widget.serviceType == 'home' ? 'زيارة منزلية' : 'زيارة عيادة';
 
   String get selectedTimeText {
-    return FirebaseService.timeStringForSelectedTime(widget.selectedTime);
+    return FormatUtils.timeStringForSelectedTime(widget.selectedTime);
   }
 
-  String get appointmentDate => FirebaseService.dateStringForSelectedTime(widget.selectedTime);
+  String get appointmentDate => FormatUtils.dateStringForSelectedTime(widget.selectedTime);
 
   String get patientAddress {
     return [
@@ -116,7 +116,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
   // schedule yet — see the analysis doc), so this only needs to produce a
   // reasonable DateTime, not a precisely-booked slot.
   DateTime _scheduledAtFromSelectedTime() {
-    final date = FirebaseService.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
+    final date = FormatUtils.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
     final match = RegExp(r'(\d{1,2}):(\d{2})\s*(ص|م)?').firstMatch(widget.selectedTime['from'] ?? '');
     var hour = 10;
     var minute = 0;
@@ -131,9 +131,9 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
   }
 
   Future<void> confirmBooking() async {
-    if (!FirebaseService.isValidLocalPhone(phoneController.text.trim())) {
+    if (!FormatUtils.isValidLocalPhone(phoneController.text.trim())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(FirebaseService.localPhoneErrorText())),
+        SnackBar(content: Text(FormatUtils.localPhoneErrorText())),
       );
       return;
     }
@@ -370,7 +370,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
           const SizedBox(height: 10),
           rowItem(Icons.person, 'اسم المريض: ${nameController.text.trim().isEmpty ? 'لم يتم الإدخال' : nameController.text.trim()}'),
           const SizedBox(height: 10),
-          rowItem(Icons.phone, 'رقم الجوال: ${FirebaseService.formatPhoneForDisplay(phoneController.text.trim())}'),
+          rowItem(Icons.phone, 'رقم الجوال: ${FormatUtils.formatPhoneForDisplay(phoneController.text.trim())}'),
           const SizedBox(height: 10),
           rowItem(Icons.location_on, 'عنوان المريض: $address'),
         ],

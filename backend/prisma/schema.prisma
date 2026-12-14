@@ -1,7 +1,7 @@
 // MediGo web — relational schema. Mirrors the "Proposed database design"
-// section of the analysis doc: structured, relational, transactional data
-// only. Flexible/variable-shape data (doctor applications, Q&A threads,
-// notifications, preferences) stays in Firestore, not here.
+// section of the analysis doc. Everything lives here in Postgres, including
+// doctor applications and Q&A threads — no Firebase/Firestore anywhere in
+// this project.
 
 generator client {
   provider = "prisma-client-js"
@@ -36,12 +36,13 @@ enum AppointmentStatus {
   CANCELLED
 }
 
-// One row per person. Firebase Authentication stays the source of truth for
-// credentials — this table never stores a password, only the Firebase UID
-// to join against it.
+// One row per person. This table is the whole identity store — password is
+// a bcrypt hash, checked by AuthService at /auth/login. Nullable because
+// rows created before this migration have none yet (see the admin account's
+// one-off password backfill in the migration itself).
 model User {
   id          String    @id @default(uuid())
-  firebaseUid String    @unique
+  password    String?
   role        Role
   name        String
   phone       String?   @unique
@@ -51,14 +52,15 @@ model User {
   createdAt   DateTime  @default(now())
 
   doctorProfile      DoctorProfile?
-  appointmentsBooked Appointment[]  @relation("PatientAppointments")
-  ratingsGiven       Rating[]       @relation("PatientRatings")
+  appointmentsBooked Appointment[]   @relation("PatientAppointments")
+  ratingsGiven       Rating[]        @relation("PatientRatings")
+  doctorRequests     DoctorRequest[]
+  questionsAsked     Question[]      @relation("QuestionsAsked")
 }
 
 // A doctor's approved profile — specialty, pricing, clinic address, and
 // which services they offer. Created only after an admin approves the
-// doctor's application (the application itself lives in Firestore's
-// `doctor_requests`, not here, since its shape varies by applicant).
+// doctor's application (see DoctorRequest below).
 model DoctorProfile {
   id           String   @id @default(uuid())
   userId       String   @unique
@@ -105,8 +107,9 @@ model DoctorProfile {
 
   createdAt DateTime @default(now())
 
-  appointments Appointment[] @relation("DoctorAppointments")
-  ratings      Rating[]      @relation("DoctorRatings")
+  appointments      Appointment[] @relation("DoctorAppointments")
+  ratings           Rating[]      @relation("DoctorRatings")
+  answeredQuestions Question[]    @relation("QuestionsAnswered")
 }
 
 // A booking: clinic visit, home visit, or phone consultation.
@@ -179,4 +182,56 @@ model Rating {
   score         Int
   comment       String?
   createdAt     DateTime    @default(now())
+}
+
+// A prospective doctor's application — replaces Firestore's `doctorRequests`
+// collection. Submitted once, right after sign-up; reviewed by an admin
+// (status flips to "approved"/"rejected"), who then creates the matching
+// DoctorProfile once approved. The five photo/document fields are base64
+// data-URLs from doctor_register_screen.dart, same storage pattern as
+// DoctorProfile.personalImage.
+model DoctorRequest {
+  id                    String    @id @default(uuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id])
+  name                  String
+  specialty             String
+  nationalId            String?
+  birthDate             String?
+  gender                String?
+  university            String?
+  graduationYear        String?
+  licenseNo             String?
+  experienceYears       String?
+  currentWork           String?
+  personalPhoto         String?   @db.Text
+  nationalIdPhoto       String?   @db.Text
+  graduationCertificate String?   @db.Text
+  licensePhoto          String?   @db.Text
+  experienceCertificate String?   @db.Text
+  status                String    @default("pending")
+  rejectionReason       String?
+  createdAt             DateTime  @default(now())
+  reviewedAt            DateTime?
+}
+
+// A patient's "Ask a Doctor" question — replaces Firestore's `questions`
+// collection. Any doctor of the matching specialty can answer a waiting
+// question; answeredByDoctorId/doctorName are set once one does.
+model Question {
+  id               String         @id @default(uuid())
+  patientId        String
+  patient          User           @relation("QuestionsAsked", fields: [patientId], references: [id])
+  specialty        String
+  title            String
+  description      String         @db.Text
+  age              String?
+  gender           String?
+  answer           String?        @db.Text
+  status           String         @default("waiting")
+  answeredByDoctorId String?
+  answeredByDoctor   DoctorProfile? @relation("QuestionsAnswered", fields: [answeredByDoctorId], references: [id])
+  doctorName       String?
+  answeredAt       DateTime?
+  createdAt        DateTime       @default(now())
 }

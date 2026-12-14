@@ -1,19 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AppointmentStatus, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { FirestoreService } from '../firebase/firestore.service';
-
-const DOCTOR_REQUESTS_COLLECTION = 'doctorRequests';
 
 // The spec's "dashboard with meaningful indicators, summaries, or charts
 // derived from application data" — real aggregate queries, not a
 // hardcoded/static list like the original app's dashboard tabs.
 @Injectable()
 export class DashboardService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly firestore: FirestoreService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async forDoctor(userId: string) {
     const doctor = await this.prisma.doctorProfile.findUnique({
@@ -58,11 +52,7 @@ export class DashboardService {
       this.prisma.user.count({ where: { role: Role.DOCTOR } }),
       this.prisma.appointment.count(),
       this.prisma.transaction.aggregate({ _sum: { total: true } }),
-      this.firestore.db
-        .collection(DOCTOR_REQUESTS_COLLECTION)
-        .where('status', '==', 'pending')
-        .count()
-        .get(),
+      this.prisma.doctorRequest.count({ where: { status: 'pending' } }),
     ]);
 
     return {
@@ -70,7 +60,7 @@ export class DashboardService {
       totalDoctors,
       totalAppointments,
       totalRevenue: revenue._sum.total ?? 0,
-      pendingDoctorRequests: pendingRequests.data().count,
+      pendingDoctorRequests: pendingRequests,
     };
   }
 }

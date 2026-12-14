@@ -35,7 +35,10 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
       DateTime.tryParse(api['scheduledAt']?.toString() ?? '')?.toLocal();
   final createdAt = DateTime.tryParse(api['createdAt']?.toString() ?? '');
   final patient = api['patient'] as Map?;
-  final age = _ageFrom(patient?['birthDate']);
+  // A PHONE_CONSULT booking may be on behalf of someone other than the
+  // account holder, so its own patientAge/patientGender (when present)
+  // take priority over the account's profile.
+  final age = api['patientAge'] ?? _ageFrom(patient?['birthDate']);
 
   final addressParts = [
     api['addressStreet'],
@@ -48,7 +51,7 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
     'patientName': patient?['name'] ?? 'مريض',
     'patientPhone': patient?['phone'] ?? '',
     'patientAge': age?.toString() ?? '',
-    'patientGender': _genderToArabic(patient?['gender']),
+    'patientGender': _genderToArabic(api['patientGender'] ?? patient?['gender']),
     'serviceType': _serviceTypeToLegacy[api['serviceType']] ?? 'clinic',
     'status': _statusToLegacy[api['status']] ?? 'booked',
     'appointmentDate': scheduledAt == null
@@ -59,6 +62,9 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
         : '${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}',
     'patientAddress': addressParts.join('، '),
     'price': (api['transaction'] as Map?)?['total']?.toString() ?? '',
+    'callType': api['callType'] ?? '',
+    'symptoms': api['symptoms'] ?? '',
+    'paymentAttachment': api['paymentAttachment'] ?? '',
     'createdAtDateTime': createdAt,
   };
 }

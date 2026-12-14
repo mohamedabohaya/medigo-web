@@ -63,8 +63,9 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         final g = user['gender']?.toString();
         if (g == 'MALE') gender = 'ذكر';
         if (g == 'FEMALE') gender = 'أنثى';
-        final age = calcAge(user['birthDate']);
-        if (age.isNotEmpty && ageController.text.trim().isEmpty) ageController.text = age;
+        // Age is left for the patient to type in manually — the consultation
+        // may be booked on behalf of someone else, so the registered
+        // account's own age isn't necessarily the right default.
       });
     } catch (_) {
       // Keep the fields editable/empty if the lookup fails.
@@ -86,18 +87,22 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
 
   String get appointmentDate => FirebaseService.dateStringForSelectedTime(widget.selectedTime);
 
-  String calcAge(dynamic birthdate) {
-    try {
-      final d = DateTime.parse(birthdate.toString());
-      final now = DateTime.now();
-      var age = now.year - d.year;
-      if (now.month < d.month || (now.month == d.month && now.day < d.day)) age--;
-      return age.toString();
-    } catch (_) {
-      return '';
+  // Mirrors ConfirmBookingScreen's _scheduledAtFromSelectedTime() — same
+  // selectedTime shape ({day, from, to}), same backend expectation.
+  DateTime _scheduledAtFromSelectedTime() {
+    final date = FirebaseService.nextDateForArabicDay(widget.selectedTime['day'] ?? '');
+    final match = RegExp(r'(\d{1,2}):(\d{2})\s*(ص|م)?').firstMatch(widget.selectedTime['from'] ?? '');
+    var hour = 10;
+    var minute = 0;
+    if (match != null) {
+      hour = int.parse(match.group(1)!);
+      minute = int.parse(match.group(2)!);
+      final marker = match.group(3);
+      if (marker == 'م' && hour < 12) hour += 12;
+      if (marker == 'ص' && hour == 12) hour = 0;
     }
+    return DateTime(date.year, date.month, date.day, hour, minute);
   }
-
 
   void nextStep() {
     setState(() {
@@ -126,36 +131,28 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
     setState(() => loading = true);
 
     try {
-      await FirebaseService.createBooking({
-        'doctorId': doctorId,
-        'doctorName': doctorName,
-        'doctorSpecialty': specialty,
-        'doctorImage': doctorImage,
-        'patientName': nameController.text.trim(),
-        'patientPhone': FirebaseService.normalizePhone(phoneController.text.trim()),
-        'serviceType': 'phone',
-        'serviceTitle': 'مكالمة هاتفية',
-        'callType': callType ?? 'phone',
-        'date': selectedTimeText,
-        'appointmentDate': appointmentDate,
-        'appointmentDay': widget.selectedTime['day'] ?? '',
-        'appointmentFrom': widget.selectedTime['from'] ?? '',
-        'appointmentTo': widget.selectedTime['to'] ?? '',
-        'selectedTime': {...widget.selectedTime, 'date': appointmentDate},
-        'location': 'مكالمة هاتفية',
-        'paymentAttachment': paymentAttachmentUrl ?? '',
-        'paymentAttachmentType': paymentAttachmentType ?? '',
-        'price': price,
-        'finalAmount': '$price شيكل',
-        'patientAge': ageController.text.trim(),
-        'patientGender': gender ?? '',
-        'symptoms': symptomsController.text.trim(),
-      });
+      await ApiClient.bookAppointment(
+        doctorId: doctorId,
+        serviceType: 'PHONE_CONSULT',
+        scheduledAt: _scheduledAtFromSelectedTime(),
+        callType: callType ?? 'phone',
+        symptoms: symptomsController.text.trim(),
+        patientAge: int.tryParse(ageController.text.trim()),
+        patientGender: gender == 'ذكر'
+            ? 'MALE'
+            : (gender == 'أنثى' ? 'FEMALE' : null),
+        paymentAttachment: paymentAttachmentUrl,
+        paymentAttachmentType: paymentAttachmentType,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تأكيد الحجز: $e')),
+        SnackBar(
+          content: Text(
+            'تعذر تأكيد الحجز: ${e is ApiException ? e.friendlyMessage : e}',
+          ),
+        ),
       );
       return;
     }
@@ -372,7 +369,15 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 30),
-        mainButton('استمرار', nextStep),
+        mainButton('استمرار', () {
+          if (!FirebaseService.isValidLocalPhone(phoneController.text.trim())) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(FirebaseService.localPhoneErrorText())),
+            );
+            return;
+          }
+          nextStep();
+        }),
       ],
     );
   }

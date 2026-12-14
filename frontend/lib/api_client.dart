@@ -106,6 +106,12 @@ class ApiClient {
     String? addressFloor,
     String? addressApartment,
     String? addressLandmark,
+    String? callType,
+    String? symptoms,
+    int? patientAge,
+    String? patientGender, // MALE | FEMALE
+    String? paymentAttachment,
+    String? paymentAttachmentType,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/appointments'),
@@ -121,6 +127,13 @@ class ApiClient {
         if (addressFloor != null) 'addressFloor': addressFloor,
         if (addressApartment != null) 'addressApartment': addressApartment,
         if (addressLandmark != null) 'addressLandmark': addressLandmark,
+        if (callType != null) 'callType': callType,
+        if (symptoms != null) 'symptoms': symptoms,
+        if (patientAge != null) 'patientAge': patientAge,
+        if (patientGender != null) 'patientGender': patientGender,
+        if (paymentAttachment != null) 'paymentAttachment': paymentAttachment,
+        if (paymentAttachmentType != null)
+          'paymentAttachmentType': paymentAttachmentType,
       }),
     );
     _checkOk(response);

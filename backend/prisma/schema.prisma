@@ -129,6 +129,20 @@ model Appointment {
   addressApartment String?
   addressLandmark  String?
 
+  // PHONE_CONSULT-specific fields. The patient's age/gender here can differ
+  // from User.birthDate/gender — a consultation may be booked on behalf of
+  // someone else — so they're captured per-booking instead of assumed from
+  // the account. paymentAttachment is a base64 data-url, mirroring how
+  // DoctorProfile.personalImage/clinicImages already store images; a Text
+  // column has no practical size ceiling (unlike the Firestore document
+  // this used to be written to).
+  callType               String?
+  symptoms               String?  @db.Text
+  patientAge             Int?
+  patientGender          Gender?
+  paymentAttachment      String?  @db.Text
+  paymentAttachmentType  String?
+
   createdAt DateTime @default(now())
 
   transaction Transaction?

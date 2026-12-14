@@ -103,6 +103,13 @@ class _DoctorAppointmentDetailsScreenState
                                 'لم يحدد'),
                         if (type == 'home' && homeAddress.isNotEmpty)
                           row('عنوان المريض', homeAddress),
+                        if (type == 'phone' &&
+                            (item['callType'] ?? '').toString().isNotEmpty)
+                          row(
+                              'نوع المكالمة',
+                              item['callType'] == 'video'
+                                  ? 'مكالمة فيديو'
+                                  : 'مكالمة صوتية'),
                         row('سعر الكشف', price),
                         if ((item['symptoms'] ?? '').toString().isNotEmpty)
                           row('الأعراض', item['symptoms'].toString()),

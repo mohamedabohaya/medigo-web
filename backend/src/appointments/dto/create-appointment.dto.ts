@@ -1,11 +1,14 @@
 import {
   IsDateString,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  Min,
 } from 'class-validator';
-import { ServiceType } from '@prisma/client';
+import { Gender, ServiceType } from '@prisma/client';
 
 export class CreateAppointmentDto {
   @IsUUID()
@@ -46,4 +49,31 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsString()
   addressLandmark?: string;
+
+  // Only meaningful for PHONE_CONSULT.
+  @IsOptional()
+  @IsString()
+  callType?: string;
+
+  @IsOptional()
+  @IsString()
+  symptoms?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  patientAge?: number;
+
+  @IsOptional()
+  @IsEnum(Gender)
+  patientGender?: Gender;
+
+  @IsOptional()
+  @IsString()
+  paymentAttachment?: string;
+
+  @IsOptional()
+  @IsString()
+  paymentAttachmentType?: string;
 }

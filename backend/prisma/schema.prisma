@@ -18,6 +18,11 @@ enum Role {
   ADMIN
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
 enum ServiceType {
   CLINIC_VISIT
   HOME_VISIT
@@ -35,13 +40,15 @@ enum AppointmentStatus {
 // credentials — this table never stores a password, only the Firebase UID
 // to join against it.
 model User {
-  id          String   @id @default(uuid())
-  firebaseUid String   @unique
+  id          String    @id @default(uuid())
+  firebaseUid String    @unique
   role        Role
   name        String
-  phone       String?  @unique
-  email       String?  @unique
-  createdAt   DateTime @default(now())
+  phone       String?   @unique
+  email       String?   @unique
+  birthDate   DateTime?
+  gender      Gender?
+  createdAt   DateTime  @default(now())
 
   doctorProfile      DoctorProfile?
   appointmentsBooked Appointment[]  @relation("PatientAppointments")
@@ -59,8 +66,13 @@ model DoctorProfile {
   specialty    String
   subSpecialty String?
   bio          String?
-  price        Decimal  @db.Decimal(10, 2)
+  // Clinic-visit price — the original single price field, kept as the
+  // fallback the other two service prices default to when not set.
+  price             Decimal  @db.Decimal(10, 2)
+  priceHomeVisit    Decimal? @db.Decimal(10, 2)
+  pricePhoneConsult Decimal? @db.Decimal(10, 2)
 
+  clinicName   String?
   clinicCity   String?
   clinicArea   String?
   clinicStreet String?
@@ -73,6 +85,16 @@ model DoctorProfile {
   offersClinicVisit  Boolean @default(false)
   offersHomeVisit    Boolean @default(false)
   offersPhoneConsult Boolean @default(false)
+
+  waitingTime         String?
+  bankPalestineNumber String?
+  jawwalPayNumber     String?
+  personalImage       String? @db.Text
+  // Each a JSON array: clinicImages of data-url strings, availableTimes
+  // of { day, from, to } objects — simple enough not to need their own
+  // tables, and read/written as a whole from the frontend either way.
+  clinicImages        Json?
+  availableTimes      Json?
 
   ratingAvg   Decimal @default(0) @db.Decimal(3, 2)
   ratingCount Int     @default(0)

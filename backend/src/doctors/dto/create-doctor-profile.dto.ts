@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsBoolean,
   IsNumber,
   IsOptional,
@@ -28,6 +29,20 @@ export class CreateDoctorProfileDto {
   price: number;
 
   @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  priceHomeVisit?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  pricePhoneConsult?: number;
+
+  @IsOptional()
+  @IsString()
+  clinicName?: string;
+
+  @IsOptional()
   @IsString()
   clinicCity?: string;
 
@@ -50,4 +65,32 @@ export class CreateDoctorProfileDto {
   @IsOptional()
   @IsBoolean()
   offersPhoneConsult?: boolean;
+
+  @IsOptional()
+  @IsString()
+  waitingTime?: string;
+
+  @IsOptional()
+  @IsString()
+  bankPalestineNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  jawwalPayNumber?: string;
+
+  // Data-URL strings (image_picker on the frontend already compresses
+  // before sending) — Postgres has no document-size cap like Firestore,
+  // so these are stored as-is rather than pushed to object storage.
+  @IsOptional()
+  @IsString()
+  personalImage?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  clinicImages?: string[];
+
+  @IsOptional()
+  @IsArray()
+  availableTimes?: { day: string; from: string; to: string }[];
 }

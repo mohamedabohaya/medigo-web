@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'firebase_options.dart';
 
 import 'admin_screen.dart';
@@ -90,6 +91,8 @@ class MyApp extends StatelessWidget {
         ),
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, surface: Colors.white),
         useMaterial3: true,
+        fontFamily: GoogleFonts.cairo().fontFamily,
+        textTheme: GoogleFonts.cairoTextTheme(),
       ),
       routes: {
         '/main': (_) => const MainNavigation(),

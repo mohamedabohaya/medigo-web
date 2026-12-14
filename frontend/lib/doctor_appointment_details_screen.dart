@@ -21,44 +21,11 @@ class DoctorAppointmentDetailsScreen extends StatefulWidget {
 
 class _DoctorAppointmentDetailsScreenState
     extends State<DoctorAppointmentDetailsScreen> {
-  Map<String, dynamic>? patient;
-  bool loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    loadPatient();
-  }
-
-  Future<void> loadPatient() async {
-    final phone = widget.appointment['patientPhone']?.toString() ?? '';
-    final data =
-        phone.isEmpty ? null : await FirebaseService.getUserByPhone(phone);
-    if (!mounted) return;
-    setState(() {
-      patient = data;
-      loading = false;
-    });
-  }
-
   String get serviceTitle {
     final type = widget.appointment['serviceType']?.toString() ?? 'clinic';
     if (type == 'phone') return 'مكالمة دكتور';
     if (type == 'home') return 'زيارة منزلية';
     return 'زيارة عيادة';
-  }
-
-  String calcAge(dynamic birthdate) {
-    try {
-      final d = DateTime.parse(birthdate.toString());
-      final now = DateTime.now();
-      var age = now.year - d.year;
-      if (now.month < d.month || (now.month == d.month && now.day < d.day))
-        age--;
-      return age.toString();
-    } catch (_) {
-      return '';
-    }
   }
 
   @override
@@ -69,21 +36,9 @@ class _DoctorAppointmentDetailsScreenState
     final attachment = item['paymentAttachment']?.toString() ??
         item['paymentImage']?.toString() ??
         '';
-    final patientName = item['patientName']?.toString() ??
-        patient?['name']?.toString() ??
-        'مريض';
-    final rawGender = item['patientGender']?.toString() ??
-        patient?['gender']?.toString() ??
-        '';
-    final patientGender = rawGender == 'Male'
-        ? 'ذكر'
-        : (rawGender == 'Female'
-            ? 'أنثى'
-            : (rawGender.isEmpty ? 'غير محدد' : rawGender));
-    final savedAge = item['patientAge']?.toString() ?? '';
-    final patientAge = savedAge.isNotEmpty
-        ? savedAge
-        : calcAge(patient?['birthdate'] ?? patient?['birthDate']);
+    final patientName = item['patientName']?.toString() ?? 'مريض';
+    final patientGender = item['patientGender']?.toString() ?? 'غير محدد';
+    final patientAge = item['patientAge']?.toString() ?? '';
     final price = formatAmount(item['price'] ??
         FirebaseService.servicePrice(widget.doctorProfile ?? {}, type));
 
@@ -99,9 +54,7 @@ class _DoctorAppointmentDetailsScreenState
         ),
         body: CenteredContent(
           maxWidth: 700,
-          child: loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
+          child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
                   Container(
@@ -109,17 +62,11 @@ class _DoctorAppointmentDetailsScreenState
                     decoration: box(),
                     child: Column(
                       children: [
-                        CircleAvatar(
+                        const CircleAvatar(
                           radius: 42,
-                          backgroundColor: Colors.blue.shade50,
-                          backgroundImage: AppImageHelper.provider(
-                              patient?['profileImage']?.toString()),
-                          child: AppImageHelper.provider(
-                                      patient?['profileImage']?.toString()) ==
-                                  null
-                              ? const Icon(Icons.person,
-                                  color: Colors.blue, size: 42)
-                              : null,
+                          backgroundColor: Colors.blue,
+                          child: Icon(Icons.person,
+                              color: Colors.white, size: 42),
                         ),
                         const SizedBox(height: 12),
                         Text(patientName,
@@ -141,7 +88,7 @@ class _DoctorAppointmentDetailsScreenState
                       children: [
                         row('العمر',
                             patientAge.isEmpty ? 'غير محدد' : patientAge),
-                        row('النوع', patientGender),
+                        row('الجنس', patientGender),
                         row(
                             'رقم الجوال',
                             formatPhoneForDisplay(

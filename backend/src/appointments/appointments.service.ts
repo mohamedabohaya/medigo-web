@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AppointmentStatus, Role } from '@prisma/client';
+import { AppointmentStatus, DoctorProfile, Role, ServiceType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../notifications/email.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -25,7 +25,9 @@ export class AppointmentsService {
     });
     if (!doctor) throw new NotFoundException('Doctor not found');
 
-    const fee = computeAppointmentFee(Number(doctor.price));
+    const fee = computeAppointmentFee(
+      this.priceFor(doctor, dto.serviceType),
+    );
 
     const appointment = await this.prisma.appointment.create({
       data: {
@@ -55,6 +57,19 @@ export class AppointmentsService {
     });
 
     return appointment;
+  }
+
+  // Each service type now has its own price (see prisma/schema.prisma);
+  // home-visit/phone-consult fall back to the clinic-visit price when a
+  // doctor hasn't set one of their own yet.
+  private priceFor(doctor: DoctorProfile, serviceType: ServiceType): number {
+    if (serviceType === 'HOME_VISIT' && doctor.priceHomeVisit != null) {
+      return Number(doctor.priceHomeVisit);
+    }
+    if (serviceType === 'PHONE_CONSULT' && doctor.pricePhoneConsult != null) {
+      return Number(doctor.pricePhoneConsult);
+    }
+    return Number(doctor.price);
   }
 
   async listForPatient(patientId: string, query: ListAppointmentsDto) {
@@ -124,7 +139,11 @@ export class AppointmentsService {
         take: pageSize,
         include: {
           transaction: true,
-          patient: { select: { name: true, phone: true } },
+          patient: {
+            select: { name: true, phone: true, birthDate: true, gender: true },
+          },
+          doctor: { include: { user: { select: { name: true } } } },
+          rating: true,
         },
       }),
       this.prisma.appointment.count({ where }),

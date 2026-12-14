@@ -15,10 +15,27 @@ const Map<String, String> _statusToLegacy = {
   'CANCELLED': 'cancelled',
 };
 
+int? _ageFrom(dynamic birthDate) {
+  final d = DateTime.tryParse(birthDate?.toString() ?? '');
+  if (d == null) return null;
+  final now = DateTime.now();
+  var age = now.year - d.year;
+  if (now.month < d.month || (now.month == d.month && now.day < d.day)) age--;
+  return age;
+}
+
+String _genderToArabic(dynamic gender) {
+  if (gender == 'MALE') return 'ذكر';
+  if (gender == 'FEMALE') return 'أنثى';
+  return 'غير محدد';
+}
+
 Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
   final scheduledAt =
       DateTime.tryParse(api['scheduledAt']?.toString() ?? '')?.toLocal();
   final createdAt = DateTime.tryParse(api['createdAt']?.toString() ?? '');
+  final patient = api['patient'] as Map?;
+  final age = _ageFrom(patient?['birthDate']);
 
   final addressParts = [
     api['addressStreet'],
@@ -28,7 +45,10 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
 
   return {
     'id': api['id'],
-    'patientName': (api['patient'] as Map?)?['name'] ?? 'مريض',
+    'patientName': patient?['name'] ?? 'مريض',
+    'patientPhone': patient?['phone'] ?? '',
+    'patientAge': age?.toString() ?? '',
+    'patientGender': _genderToArabic(patient?['gender']),
     'serviceType': _serviceTypeToLegacy[api['serviceType']] ?? 'clinic',
     'status': _statusToLegacy[api['status']] ?? 'booked',
     'appointmentDate': scheduledAt == null
@@ -46,6 +66,57 @@ Map<String, dynamic> adaptAppointmentForDoctor(Map<String, dynamic> api) {
 List<Map<String, dynamic>> adaptAppointmentListForDoctor(List<dynamic> items) {
   return items
       .map((e) => adaptAppointmentForDoctor(e as Map<String, dynamic>))
+      .toList();
+}
+
+// The mirror of adaptAppointmentForDoctor for the patient-facing screens
+// (appoitment_screen.dart, patient_booking_details_screen.dart) — same
+// backend Appointment shape, the other side of the booking.
+Map<String, dynamic> adaptAppointmentForPatient(Map<String, dynamic> api) {
+  final scheduledAt =
+      DateTime.tryParse(api['scheduledAt']?.toString() ?? '')?.toLocal();
+  final createdAt = DateTime.tryParse(api['createdAt']?.toString() ?? '');
+  final doctor = api['doctor'] as Map?;
+  final rating = api['rating'] as Map?;
+
+  final clinicAddressParts = [
+    doctor?['clinicStreet'],
+    doctor?['clinicArea'],
+    doctor?['clinicCity'],
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+
+  final patientAddressParts = [
+    api['addressStreet'],
+    api['addressArea'],
+    api['addressCity'],
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+
+  return {
+    'id': api['id'],
+    'doctorId': api['doctorId'],
+    'doctorName': (doctor?['user'] as Map?)?['name'] ?? 'دكتور',
+    'doctorSpecialty': doctor?['specialty'] ?? 'تخصص عام',
+    'serviceType': _serviceTypeToLegacy[api['serviceType']] ?? 'clinic',
+    'status': _statusToLegacy[api['status']] ?? 'booked',
+    'appointmentDate': scheduledAt == null
+        ? ''
+        : '${scheduledAt.day}/${scheduledAt.month}/${scheduledAt.year}',
+    'date': scheduledAt == null
+        ? ''
+        : '${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}',
+    'location': clinicAddressParts.join('، '),
+    'patientAddress': patientAddressParts.join('، '),
+    'price': (api['transaction'] as Map?)?['total']?.toString() ?? '',
+    'finalAmount': (api['transaction'] as Map?)?['total']?.toString() ?? '',
+    'rated': rating != null,
+    'rating': rating?['score'] ?? 0,
+    'createdAtDateTime': createdAt,
+  };
+}
+
+List<Map<String, dynamic>> adaptAppointmentListForPatient(List<dynamic> items) {
+  return items
+      .map((e) => adaptAppointmentForPatient(e as Map<String, dynamic>))
       .toList();
 }
 

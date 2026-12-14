@@ -1,11 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'firebase_service.dart';
-import 'session_manager.dart';
+import 'api_client.dart';
+import 'doctor_adapter.dart';
+import 'doctor_dashboard_adapter.dart';
 import 'patient_booking_details_screen.dart';
 import 'doctor_details_screen.dart';
-import 'phoneConsaltent.dart';
 import 'patient_question_details_screen.dart';
 import 'responsive.dart';
 
@@ -17,18 +16,50 @@ class AppointmentsScreen extends StatefulWidget {
 }
 
 class _AppointmentsScreenState extends State<AppointmentsScreen> {
-  String? patientPhone;
+  late Future<List<Map<String, dynamic>>> itemsFuture;
 
   @override
   void initState() {
     super.initState();
-    loadPhone();
+    itemsFuture = loadItems();
   }
 
-  Future<void> loadPhone() async {
-    patientPhone = await SessionManager.getLoggedInPhone();
-    if (mounted) setState(() {});
+  Future<List<Map<String, dynamic>>> loadItems() async {
+    final results = await Future.wait([
+      ApiClient.listMyAppointmentsAsPatient(),
+      ApiClient.getMyQuestions(),
+    ]);
+
+    final appointments = adaptAppointmentListForPatient(results[0])
+        .map((e) => {...e, 'recordType': 'appointment'})
+        .toList();
+    final questions = results[1]
+        .map((e) => {...e, 'recordType': 'question'})
+        .toList();
+
+    final items = [...appointments, ...questions];
+    items.sort((a, b) {
+      final at = a['createdAtDateTime'] as DateTime? ?? _questionTime(a);
+      final bt = b['createdAtDateTime'] as DateTime? ?? _questionTime(b);
+      if (at == null || bt == null) return 0;
+      return bt.compareTo(at);
+    });
+    return items;
   }
+
+  DateTime? _questionTime(Map<String, dynamic> item) {
+    final v = item['createdAt'];
+    if (v is String) return DateTime.tryParse(v);
+    if (v is Map) {
+      final seconds = v['_seconds'] ?? v['seconds'];
+      if (seconds is num) {
+        return DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round());
+      }
+    }
+    return null;
+  }
+
+  void reload() => setState(() => itemsFuture = loadItems());
 
   Future<void> cancelAppointment(String id) async {
     final ok = await showDialog<bool>(
@@ -47,19 +78,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
 
     if (ok == true) {
-      await FirebaseService.cancelAppointment(id);
+      await ApiClient.cancelAppointment(id);
+      reload();
     }
   }
 
 
   Future<void> rebookAppointment(Map<String, dynamic> item) async {
     final doctorId = item['doctorId']?.toString() ?? '';
-    Map<String, dynamic>? doctor = doctorId.isEmpty ? null : await FirebaseService.getDoctorById(doctorId);
+    Map<String, dynamic>? doctor;
+    if (doctorId.isNotEmpty) {
+      try {
+        doctor = adaptDoctorProfile(await ApiClient.getDoctorById(doctorId));
+      } catch (_) {}
+    }
     doctor ??= {
       'id': doctorId,
       'doctorId': doctorId,
-      'name': item['doctorName'] ?? item['doctor'],
-      'mainSpecialty': item['doctorSpecialty'] ?? item['specialty'],
+      'name': item['doctorName'],
+      'mainSpecialty': item['doctorSpecialty'],
       'personalImage': item['doctorImage'] ?? '',
       'clinicVisitPrice': item['price'],
       'homeVisitPrice': item['price'],
@@ -79,37 +116,17 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Future<void> rateAppointment(Map<String, dynamic> item, int rating) async {
     final appointmentId = item['id']?.toString() ?? '';
-    final doctorId = item['doctorId']?.toString() ?? '';
-    if (appointmentId.isEmpty || doctorId.isEmpty) return;
+    if (appointmentId.isEmpty) return;
 
-    await FirebaseService.addAppointmentRating(
-      appointmentId: appointmentId,
-      doctorId: doctorId,
-      rating: rating,
-      doctorName: item['doctorName']?.toString(),
-      patientPhone: patientPhone,
-    );
+    await ApiClient.rateAppointment(appointmentId: appointmentId, score: rating);
 
     if (!mounted) return;
-    setState(() {});
+    reload();
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال التقييم')));
-  }
-
-  Future<List<Map<String, dynamic>>> loadQuestionsOnce() async {
-    if (patientPhone == null || patientPhone!.isEmpty) return [];
-    final snap = await FirebaseService.firestore
-        .collection('questions')
-        .where('patientPhone', isEqualTo: FirebaseService.normalizePhone(patientPhone!))
-        .get();
-    return snap.docs.map((d) => {'id': d.id, ...d.data(), 'recordType': 'question'}).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (patientPhone == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -130,53 +147,40 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 ),
                 const SizedBox(height: 20),
                 Expanded(
-                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseService.patientAppointments(patientPhone!),
-                    builder: (context, appointmentSnap) {
-                      if (appointmentSnap.connectionState == ConnectionState.waiting) {
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: itemsFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
                         return const Center(child: CircularProgressIndicator());
                       }
+                      if (snapshot.hasError) {
+                        return Center(
+                          child: Text('تعذر تحميل المعاملات: ${snapshot.error}',
+                              style: const TextStyle(color: Colors.red)),
+                        );
+                      }
 
-                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseService.patientQuestions(patientPhone!),
-                        builder: (context, questionSnap) {
-                          final appointments = (appointmentSnap.data?.docs ?? [])
-                              .map((d) => {'id': d.id, ...d.data(), 'recordType': 'appointment'})
-                              .toList();
+                      final items = snapshot.data ?? [];
+                      if (items.isEmpty) {
+                        return emptyHint('لا توجد معاملات أو حجوزات حتى الآن');
+                      }
 
-                          final questions = (questionSnap.data?.docs ?? [])
-                              .map((d) => {'id': d.id, ...d.data(), 'recordType': 'question'})
-                              .toList();
-                          final items = [...appointments, ...questions];
-
-                          items.sort((a, b) {
-                            final at = a['createdAt'];
-                            final bt = b['createdAt'];
-                            if (at is Timestamp && bt is Timestamp) {
-                              return bt.compareTo(at);
-                            }
-                            return 0;
-                          });
-
-                          if (items.isEmpty) {
-                            return emptyHint('لا توجد معاملات أو حجوزات حتى الآن');
+                      return ListView.builder(
+                        itemCount: items.length,
+                        itemBuilder: (context, index) {
+                          final item = items[index];
+                          if (item['recordType'] == 'question') {
+                            return questionCard(item);
                           }
-
-                          return ListView.builder(
-                            itemCount: items.length,
-                            itemBuilder: (context, index) {
-                              final item = items[index];
-                              if (item['recordType'] == 'question') {
-                                return questionCard(item);
-                              }
-                              return GestureDetector(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
-                                ),
-                                child: appointmentCard(item),
+                          return GestureDetector(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
                               );
+                              reload();
                             },
+                            child: appointmentCard(item),
                           );
                         },
                       );
@@ -199,7 +203,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final rating = ((item['rating'] ?? 0) as num).toInt();
     final doctorName = item['doctorName']?.toString() ?? 'دكتور';
     final specialty = item['doctorSpecialty']?.toString() ?? 'تخصص عام';
-    final appointmentDate = item['appointmentDate']?.toString() ?? displayCreatedDate(item);
+    final appointmentDate = item['appointmentDate']?.toString() ?? '';
     final appointmentTime = item['date']?.toString() ?? 'لم يحدد';
 
     return GestureDetector(
@@ -359,12 +363,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  String displayCreatedDate(Map<String, dynamic> item) {
-    final created = item['createdAt'];
-    DateTime d = DateTime.now();
-    if (created is Timestamp) d = created.toDate();
-    return '${d.day}/${d.month}/${d.year}';
-  }
 
   Widget statusWidget(String status) {
     if (status == "done") {

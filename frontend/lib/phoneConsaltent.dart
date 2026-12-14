@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'api_client.dart';
 import 'booking_success_screen.dart';
 import 'firebase_service.dart';
 import 'responsive.dart';
-import 'session_manager.dart';
 import 'app_image_helper.dart';
 
 class PhoneConsultationPage extends StatefulWidget {
@@ -35,7 +35,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
   String? paymentAttachmentUrl;
   String? paymentAttachmentType;
 
-  final nameController = TextEditingController(text: 'عمار أسامة');
+  final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final ageController = TextEditingController();
   final symptomsController = TextEditingController();
@@ -49,22 +49,27 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
   }
 
   Future<void> loadPatientData() async {
-    final savedPhone = await SessionManager.getLoggedInPhone();
-    if (savedPhone == null || savedPhone.isEmpty) return;
-    final user = await FirebaseService.getUserByPhone(savedPhone);
-    if (!mounted) return;
-    setState(() {
-      patientData = user;
-      phoneController.text = FirebaseService.formatPhoneForDisplay(savedPhone);
-      if (user != null && (user['name'] ?? '').toString().isNotEmpty) {
-        nameController.text = user['name'].toString();
-      }
-      final g = user?['gender']?.toString();
-      if (g == 'Male') gender = 'ذكر';
-      if (g == 'Female') gender = 'أنثى';
-      final age = calcAge(user?['birthdate'] ?? user?['birthDate']);
-      if (age.isNotEmpty && ageController.text.trim().isEmpty) ageController.text = age;
-    });
+    try {
+      final user = await ApiClient.getCurrentUser();
+      if (!mounted) return;
+      setState(() {
+        patientData = user;
+        if ((user['name'] ?? '').toString().isNotEmpty) {
+          nameController.text = user['name'].toString();
+        }
+        final phone = (user['phone'] ?? '').toString();
+        if (phone.isNotEmpty) {
+          phoneController.text = FirebaseService.formatPhoneForDisplay(phone);
+        }
+        final g = user['gender']?.toString();
+        if (g == 'MALE') gender = 'ذكر';
+        if (g == 'FEMALE') gender = 'أنثى';
+        final age = calcAge(user['birthDate']);
+        if (age.isNotEmpty && ageController.text.trim().isEmpty) ageController.text = age;
+      });
+    } catch (_) {
+      // Keep the fields editable/empty if the lookup fails.
+    }
   }
 
 

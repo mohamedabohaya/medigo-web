@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'api_client.dart';
+import 'app_image_helper.dart';
 import 'auth_service.dart';
+import 'main.dart';
 import 'responsive.dart';
 
 /// The admin panel — the piece the original app never had at all (see the
@@ -128,7 +130,12 @@ class _AdminScreenState extends State<AdminScreen> {
               icon: const Icon(Icons.logout),
               onPressed: () async {
                 await AuthService.signOut();
-                if (mounted) Navigator.pop(context);
+                if (!mounted) return;
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  (route) => false,
+                );
               },
             ),
           ],
@@ -212,7 +219,6 @@ class _AdminScreenState extends State<AdminScreen> {
       ('المرضى', s['totalPatients']),
       ('الأطباء', s['totalDoctors']),
       ('الحجوزات', s['totalAppointments']),
-      ('الإيرادات', s['totalRevenue']),
       ('طلبات بانتظار الموافقة', s['pendingDoctorRequests']),
     ];
     return Wrap(
@@ -263,22 +269,147 @@ class _AdminScreenState extends State<AdminScreen> {
             }),
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(r['name']?.toString() ?? 'بدون اسم',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text(r['specialty']?.toString() ?? '',
-                    style: TextStyle(color: Colors.grey.shade600)),
-                if ((r['phone'] ?? '').toString().isNotEmpty)
-                  Text('الهاتف: ${r['phone']}',
+            child: InkWell(
+              onTap: () => showRequestDetails(r),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r['name']?.toString() ?? 'بدون اسم',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(r['specialty']?.toString() ?? '',
                       style: TextStyle(color: Colors.grey.shade600)),
-                if ((r['email'] ?? '').toString().isNotEmpty)
-                  Text('البريد: ${r['email']}',
-                      style: TextStyle(color: Colors.grey.shade600)),
-              ],
+                  if ((r['phone'] ?? '').toString().isNotEmpty)
+                    Text('الهاتف: ${r['phone']}',
+                        style: TextStyle(color: Colors.grey.shade600)),
+                  if ((r['email'] ?? '').toString().isNotEmpty)
+                    Text('البريد: ${r['email']}',
+                        style: TextStyle(color: Colors.grey.shade600)),
+                ],
+              ),
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.info_outline, color: Colors.blue),
+            tooltip: 'عرض كل البيانات',
+            onPressed: () => showRequestDetails(r),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void showRequestDetails(Map<String, dynamic> r) {
+    final fields = <String, String>{
+      'الاسم': 'name',
+      'التخصص': 'specialty',
+      'الهاتف': 'phone',
+      'البريد الإلكتروني': 'email',
+      'رقم الهوية / جواز السفر': 'nationalId',
+      'تاريخ الميلاد': 'birthDate',
+      'الجنس': 'gender',
+      'الجامعة': 'university',
+      'سنة التخرج': 'graduationYear',
+      'رقم الترخيص': 'licenseNo',
+      'سنوات الخبرة': 'experienceYears',
+      'جهة العمل الحالية': 'currentWork',
+    };
+    showDialog(
+      context: context,
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(r['name']?.toString() ?? 'بيانات الطلب'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final entry in fields.entries)
+                    if ((r[entry.value] ?? '').toString().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(entry.key,
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.grey.shade600)),
+                            Text(r[entry.value].toString(),
+                                style: const TextStyle(fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                  attachmentsSection(r),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget attachmentsSection(Map<String, dynamic> r) {
+    final docs = <String, String>{
+      'الصورة الشخصية': 'personalPhoto',
+      'الهوية / جواز السفر': 'nationalIdPhoto',
+      'شهادة التخرج': 'graduationCertificate',
+      'ترخيص مزاولة المهنة': 'licensePhoto',
+      'شهادات الخبرة': 'experienceCertificate',
+    };
+    final present = docs.entries.where((e) => (r[e.value] ?? '').toString().isNotEmpty).toList();
+    if (present.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('لم يتم إرفاق أي مستندات',
+            style: TextStyle(color: Colors.grey.shade600)),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          const Text('المستندات المرفقة', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: present.map((e) {
+              return GestureDetector(
+                onTap: () => AppImageHelper.showPreview(context, r[e.value].toString()),
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 80,
+                        height: 80,
+                        child: AppImageHelper.image(r[e.value].toString(), fit: BoxFit.cover),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: 80,
+                      child: Text(e.key,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),

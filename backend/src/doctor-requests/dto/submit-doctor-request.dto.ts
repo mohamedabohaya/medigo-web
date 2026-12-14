@@ -43,4 +43,28 @@ export class SubmitDoctorRequestDto {
   @IsOptional()
   @IsString()
   currentWork?: string;
+
+  // Data-URL strings, heavily compressed client-side (see
+  // doctor_register_screen.dart) — Firestore caps a document at 1MiB, so
+  // these stay small enough that five of them plus the text fields above
+  // comfortably fit in one doctorRequests document.
+  @IsOptional()
+  @IsString()
+  personalPhoto?: string;
+
+  @IsOptional()
+  @IsString()
+  nationalIdPhoto?: string;
+
+  @IsOptional()
+  @IsString()
+  graduationCertificate?: string;
+
+  @IsOptional()
+  @IsString()
+  licensePhoto?: string;
+
+  @IsOptional()
+  @IsString()
+  experienceCertificate?: string;
 }

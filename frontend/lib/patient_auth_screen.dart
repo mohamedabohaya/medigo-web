@@ -23,13 +23,31 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final birthDateController = TextEditingController();
+  String gender = 'MALE';
 
   @override
   void dispose() {
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
+    birthDateController.dispose();
     super.dispose();
+  }
+
+  Future<void> pickBirthDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(1990),
+      firstDate: DateTime(1940),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) {
+      setState(() {
+        birthDateController.text =
+            '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      });
+    }
   }
 
   Future<void> submit() async {
@@ -43,6 +61,8 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
           email: emailController.text.trim(),
           password: passwordController.text,
           name: nameController.text.trim(),
+          birthDate: birthDateController.text.trim(),
+          gender: gender,
         );
         if (!mounted) return;
         Navigator.pushAndRemoveUntil(
@@ -102,6 +122,27 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                 if (isRegistering) ...[
                   _field(nameController, 'الاسم الكامل', Icons.person),
                   const SizedBox(height: 14),
+                  GestureDetector(
+                    onTap: pickBirthDate,
+                    child: AbsorbPointer(
+                      child: _field(birthDateController, 'تاريخ الميلاد', Icons.calendar_today),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Text('الجنس', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _genderChip('MALE', 'ذكر'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _genderChip('FEMALE', 'أنثى'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                 ],
                 _field(emailController, 'البريد الإلكتروني', Icons.email,
                     keyboardType: TextInputType.emailAddress),
@@ -141,6 +182,24 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
             ),
           ),
         ),
+        ),
+      ),
+    );
+  }
+
+  Widget _genderChip(String value, String label) {
+    final selected = gender == value;
+    return GestureDetector(
+      onTap: () => setState(() => gender = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? Colors.blue.shade50 : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? Colors.blue : Colors.transparent),
+        ),
+        child: Center(
+          child: Text(label, style: TextStyle(color: selected ? Colors.blue : Colors.black87, fontWeight: FontWeight.bold)),
         ),
       ),
     );

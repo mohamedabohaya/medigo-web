@@ -199,11 +199,6 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     });
   }
 
-  // Note: the backend's DoctorProfile model (see prisma/schema.prisma)
-  // only tracks specialty/subSpecialty/bio/price/clinic address/the three
-  // service-offering flags — waitingTime, the bank transfer numbers,
-  // per-service prices, available-time slots, and clinic/personal photos
-  // aren't part of it, so they're collected here but not persisted yet.
   Future<void> save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => loading = true);
@@ -217,10 +212,23 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
       if (subSpecialties.text.trim().isNotEmpty) 'subSpecialty': subSpecialties.text.trim(),
       if (about.text.trim().isNotEmpty) 'bio': about.text.trim(),
       'price': num.tryParse(priceText) ?? 0,
+      if (homeVisitPrice.text.trim().isNotEmpty)
+        'priceHomeVisit': num.tryParse(homeVisitPrice.text.trim()),
+      if (phonePrice.text.trim().isNotEmpty)
+        'pricePhoneConsult': num.tryParse(phonePrice.text.trim()),
+      if (clinicName.text.trim().isNotEmpty) 'clinicName': clinicName.text.trim(),
       if (fullAddress.text.trim().isNotEmpty) 'clinicStreet': fullAddress.text.trim(),
       'offersClinicVisit': clinicVisit,
       'offersHomeVisit': homeVisit,
       'offersPhoneConsult': phoneCall,
+      if (waitingTime.text.trim().isNotEmpty) 'waitingTime': waitingTime.text.trim(),
+      if (bankPalestineNumber.text.trim().isNotEmpty)
+        'bankPalestineNumber': bankPalestineNumber.text.trim(),
+      if (jawwalPayNumber.text.trim().isNotEmpty)
+        'jawwalPayNumber': jawwalPayNumber.text.trim(),
+      if (personalImage != null) 'personalImage': personalImage,
+      'clinicImages': clinicImages,
+      'availableTimes': availableTimes,
     };
 
     try {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'firebase_service.dart';
+import 'api_client.dart';
 import 'responsive.dart';
 
 class PatientBookingDetailsScreen extends StatelessWidget {
@@ -105,7 +105,7 @@ class PatientBookingDetailsScreen extends StatelessWidget {
                       ),
                     );
                     if (ok == true) {
-                      await FirebaseService.cancelAppointment(item['id'].toString());
+                      await ApiClient.cancelAppointment(item['id'].toString());
                       if (context.mounted) Navigator.pop(context);
                     }
                   },

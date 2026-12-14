@@ -5,7 +5,6 @@ import 'api_client.dart';
 import 'booking_success_screen.dart';
 import 'firebase_service.dart';
 import 'responsive.dart';
-import 'session_manager.dart';
 import 'app_image_helper.dart';
 
 class ConfirmBookingScreen extends StatefulWidget {
@@ -31,7 +30,7 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
 
   String? selectedCity;
 
-  final nameController = TextEditingController(text: 'عمار اسامة');
+  final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final areaController = TextEditingController();
   final streetController = TextEditingController();
@@ -55,17 +54,22 @@ class _ConfirmBookingScreenState extends State<ConfirmBookingScreen> {
   }
 
   Future<void> loadPatientData() async {
-    final savedPhone = await SessionManager.getLoggedInPhone();
-    if (savedPhone == null || savedPhone.isEmpty) return;
-    final user = await FirebaseService.getUserByPhone(savedPhone);
-    if (!mounted) return;
-    setState(() {
-      patientData = user;
-      phoneController.text = FirebaseService.formatPhoneForDisplay(savedPhone);
-      if (user != null && (user['name'] ?? '').toString().isNotEmpty) {
-        nameController.text = user['name'].toString();
-      }
-    });
+    try {
+      final user = await ApiClient.getCurrentUser();
+      if (!mounted) return;
+      setState(() {
+        patientData = user;
+        if ((user['name'] ?? '').toString().isNotEmpty) {
+          nameController.text = user['name'].toString();
+        }
+        final phone = (user['phone'] ?? '').toString();
+        if (phone.isNotEmpty) {
+          phoneController.text = FirebaseService.formatPhoneForDisplay(phone);
+        }
+      });
+    } catch (_) {
+      // Keep the fields editable/empty if the lookup fails.
+    }
   }
 
   String get doctorId => (widget.doctor['id'] ?? widget.doctor['doctorId'] ?? '').toString();

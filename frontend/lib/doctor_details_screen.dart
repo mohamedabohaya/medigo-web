@@ -36,26 +36,27 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
   String get clinicName => (widget.doctor['clinicName'] ?? '').toString();
   String get personalImage => (widget.doctor['personalImage'] ?? '').toString();
 
+  // Only the doctor's own configured slots — no fake "اليوم/غداً/الجمعة"
+  // placeholders when they haven't set any up yet (see
+  // doctor_profile_setup_screen.dart's "أيام وساعات التوفر" section).
   List<Map<String, String>> get availableTimes {
     final raw = widget.doctor['availableTimes'];
-    if (raw is List && raw.isNotEmpty) {
-      return raw.map((e) {
-        final m = e as Map;
-        return {
-          'day': (m['day'] ?? 'اليوم').toString(),
-          'from': (m['from'] ?? '').toString(),
-          'to': (m['to'] ?? '').toString(),
-        };
-      }).toList();
-    }
-    return [
-      {'day': 'اليوم', 'from': 'لا يوجد', 'to': 'مواعيد'},
-      {'day': 'غداً', 'from': '5:00 م', 'to': '8:30 م'},
-      {'day': 'الجمعة', 'from': 'لا يوجد', 'to': 'مواعيد'},
-    ];
+    if (raw is! List || raw.isEmpty) return [];
+    return raw.map((e) {
+      final m = e as Map;
+      return {
+        'day': (m['day'] ?? '').toString(),
+        'from': (m['from'] ?? '').toString(),
+        'to': (m['to'] ?? '').toString(),
+      };
+    }).toList();
   }
 
-  Map<String, String> get selectedTime => availableTimes[selectedSlot < 0 ? 0 : (selectedSlot >= availableTimes.length ? availableTimes.length - 1 : selectedSlot)];
+  Map<String, String>? get selectedTime => availableTimes.isEmpty
+      ? null
+      : availableTimes[selectedSlot < 0
+          ? 0
+          : (selectedSlot >= availableTimes.length ? availableTimes.length - 1 : selectedSlot)];
 
   String get serviceTitle {
     if (widget.serviceType == 'home') return 'زيارة منزلية';
@@ -154,6 +155,9 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                   children: [
                     const Text("اختر ميعاد حجزك", style: TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
+                    if (availableTimes.isEmpty)
+                      Text('لم يحدد الطبيب مواعيد متاحة بعد',
+                          style: TextStyle(color: Colors.grey.shade600)),
                     Row(
                       children: List.generate(availableTimes.length, (index) {
                         final t = availableTimes[index];
@@ -253,30 +257,32 @@ class _DoctorDetailsScreenState extends State<DoctorDetailsScreen> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: () {
-                    if (widget.serviceType == 'phone') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PhoneConsultationPage(
-                            doctor: widget.doctor,
-                            selectedTime: selectedTime,
-                          ),
-                        ),
-                      );
-                    } else {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ConfirmBookingScreen(
-                            doctor: widget.doctor,
-                            serviceType: widget.serviceType,
-                            selectedTime: selectedTime,
-                          ),
-                        ),
-                      );
-                    }
-                  },
+                  onPressed: selectedTime == null
+                      ? null
+                      : () {
+                          if (widget.serviceType == 'phone') {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PhoneConsultationPage(
+                                  doctor: widget.doctor,
+                                  selectedTime: selectedTime!,
+                                ),
+                              ),
+                            );
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ConfirmBookingScreen(
+                                  doctor: widget.doctor,
+                                  serviceType: widget.serviceType,
+                                  selectedTime: selectedTime!,
+                                ),
+                              ),
+                            );
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

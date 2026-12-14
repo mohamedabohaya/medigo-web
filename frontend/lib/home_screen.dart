@@ -1,8 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'api_client.dart';
 import 'ask_screen.dart';
 import 'clinic_screen.dart';
-import 'firebase_service.dart';
+import 'doctor_adapter.dart';
 import 'doctor_details_screen.dart';
 import 'app_image_helper.dart';
 
@@ -14,23 +14,31 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-
-  Map<String, double> ratings = {};
-
-  final doctors = [];
+  late Future<List<Map<String, dynamic>>> doctorsFuture;
 
   @override
   void initState() {
     super.initState();
-    loadRatings();
+    doctorsFuture = fetchTopDoctors();
   }
 
-  void loadRatings() async {
-    for (var doc in doctors) {
-      double r = await FirebaseService.getDoctorRating(doc["name"] as String);
-      ratings[doc["name"] as String] = r;
+  // The best-rated doctor per specialty, real data from the backend —
+  // this replaced a StreamBuilder on a Firestore collection the app no
+  // longer writes to (approved doctors are Postgres rows now), which is
+  // why this used to spin forever: snapshot.hasData never turned true.
+  Future<List<Map<String, dynamic>>> fetchTopDoctors() async {
+    final result = await ApiClient.searchDoctors(pageSize: 50);
+    final allDoctors = adaptDoctorList(result['items'] as List<dynamic>);
+    allDoctors.sort((a, b) =>
+        ((b['ratingAvg'] ?? 0) as num).compareTo((a['ratingAvg'] ?? 0) as num));
+
+    final seenSpecialties = <String>{};
+    final doctors = <Map<String, dynamic>>[];
+    for (final d in allDoctors) {
+      final specialty = (d['mainSpecialty'] ?? 'تخصص عام').toString();
+      if (seenSpecialties.add(specialty)) doctors.add(d);
     }
-    setState(() {});
+    return doctors;
   }
 
   @override
@@ -120,40 +128,35 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(height: 15),
 
                 Expanded(
-                  child: StreamBuilder(
-                    stream: FirebaseService.approvedDoctors(),
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: doctorsFuture,
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
+                      if (snapshot.connectionState != ConnectionState.done) {
                         return const Center(child: CircularProgressIndicator());
                       }
+                      if (snapshot.hasError) {
+                        return Center(
+                          child: Text('تعذر تحميل الأطباء: ${snapshot.error}',
+                              style: const TextStyle(color: Colors.red)),
+                        );
+                      }
 
-                      final allDocs = [...snapshot.data!.docs];
-                      allDocs.sort((a, b) => (((b.data()['ratingAvg'] ?? 0) as num).compareTo((a.data()['ratingAvg'] ?? 0) as num)));
-                      final seenSpecialties = <String>{};
-                      final doctors = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-                      for (final d in allDocs) {
-                        final data = d.data();
-                        final specialty = (data['mainSpecialty'] ?? 'تخصص عام').toString();
-                        if (!seenSpecialties.contains(specialty)) {
-                          seenSpecialties.add(specialty);
-                          doctors.add(d);
-                        }
+                      final doctors = snapshot.data ?? [];
+                      if (doctors.isEmpty) {
+                        return const Center(child: Text('لا يوجد أطباء بعد'));
                       }
 
                       return ListView.builder(
                         itemCount: doctors.length,
                         itemBuilder: (context, index) {
-                          final doc = doctors[index].data();
-
-                          final data = {'id': doctors[index].id, ...doc};
+                          final doc = doctors[index];
                           return GestureDetector(
                             onTap: () {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => DoctorDetailsScreen(
-                                    doctor: data,
+                                    doctor: doc,
                                     serviceType: 'clinic',
                                   ),
                                 ),
@@ -163,7 +166,7 @@ class _HomePageState extends State<HomePage> {
                               name: doc["name"] ?? "دكتور",
                               specialty: doc["mainSpecialty"] ?? "تخصص عام",
                               rating: ((doc["ratingAvg"] ?? 0) as num).toDouble(),
-                              visitorsCount: ((doc["visitorsCount"] ?? 0) as num).toInt(),
+                              visitorsCount: ((doc["ratingCount"] ?? 0) as num).toInt(),
                               image: doc["personalImage"]?.toString() ?? '',
                             ),
                           );

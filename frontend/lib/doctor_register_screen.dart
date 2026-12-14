@@ -1,15 +1,19 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'api_client.dart';
+import 'app_image_helper.dart';
 import 'doctor_waiting_screen.dart';
 import 'responsive.dart';
 
 /// The doctor application form — submitted once, right after Firebase
 /// sign-up (see doctor_auth_screen.dart), tied to the signed-in Firebase
-/// account via its ID token. No file attachments here: the original
-/// app's photo/document uploads (base64 data URLs) risked Firestore's
-/// 1MiB document limit and don't fit the simple JSON POST this form now
-/// makes — out of scope for this web migration, same as the booking
-/// screen's still-placeholder time-slot picker.
+/// account via its ID token. Document photos are compressed hard
+/// (maxKb: 100 each) before being sent as data-url strings, since all
+/// five plus the text fields above still have to fit in one Firestore
+/// document (1MiB cap) — see submit-doctor-request.dto.ts on the backend.
 class DoctorRegisterScreen extends StatefulWidget {
   final String? initialName;
   const DoctorRegisterScreen({super.key, this.initialName});
@@ -32,6 +36,36 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
   final currentWork = TextEditingController();
   String gender = 'ذكر';
   bool loading = false;
+
+  String? personalPhoto;
+  String? nationalIdPhoto;
+  String? graduationCertificate;
+  String? licensePhoto;
+  String? experienceCertificate;
+
+  Future<void> pickDocument(ValueChanged<String> onPicked) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 35,
+      maxWidth: 700,
+    );
+    if (picked == null) return;
+
+    final bytes = await File(picked.path).readAsBytes();
+    if (bytes.length > 100 * 1024) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الصورة كبيرة جداً، اختر صورة أصغر من 100KB')),
+        );
+      }
+      return;
+    }
+
+    final ext = picked.path.split('.').last.toLowerCase();
+    final mime = ext == 'png' ? 'image/png' : 'image/jpeg';
+    onPicked('data:$mime;base64,${base64Encode(bytes)}');
+  }
 
   Future<void> pickBirthDate() async {
     final picked = await showDatePicker(
@@ -68,6 +102,11 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
         licenseNo: licenseNo.text.trim(),
         experienceYears: experienceYears.text.trim(),
         currentWork: currentWork.text.trim(),
+        personalPhoto: personalPhoto,
+        nationalIdPhoto: nationalIdPhoto,
+        graduationCertificate: graduationCertificate,
+        licensePhoto: licensePhoto,
+        experienceCertificate: experienceCertificate,
       );
 
       if (!mounted) return;
@@ -114,6 +153,14 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
                 customField('عدد سنوات الخبرة', experienceYears, keyboardType: TextInputType.number),
                 customField('جهة العمل الحالية / المستشفى', currentWork),
               ]),
+              const SizedBox(height: 18),
+              sectionCard(title: 'المستندات المطلوبة', children: [
+                documentTile('الصورة الشخصية', personalPhoto, (v) => setState(() => personalPhoto = v)),
+                documentTile('صورة الهوية / جواز السفر', nationalIdPhoto, (v) => setState(() => nationalIdPhoto = v)),
+                documentTile('شهادة التخرج', graduationCertificate, (v) => setState(() => graduationCertificate = v)),
+                documentTile('ترخيص مزاولة المهنة', licensePhoto, (v) => setState(() => licensePhoto = v)),
+                documentTile('شهادات الخبرة (اختياري)', experienceCertificate, (v) => setState(() => experienceCertificate = v), required: false),
+              ]),
               const SizedBox(height: 30),
               SizedBox(
                 width: double.infinity,
@@ -150,6 +197,35 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
           decoration: InputDecoration(hintText: hint, filled: true, fillColor: Colors.grey.shade50, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.shade300)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.shade300)), focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.blue))),
         ),
       );
+
+  Widget documentTile(String label, String? value, ValueChanged<String> onPicked, {bool required = true}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          if (value != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(width: 44, height: 44, child: AppImageHelper.image(value, fit: BoxFit.cover)),
+              ),
+            ),
+          Expanded(
+            child: Text(
+              value == null ? '$label${required ? '' : ' (اختياري)'}' : label,
+              style: TextStyle(color: value == null ? Colors.grey.shade700 : Colors.black87),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => pickDocument(onPicked),
+            icon: const Icon(Icons.upload_file, size: 18),
+            label: Text(value == null ? 'رفع' : 'تغيير'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget genderSection() => Row(children: [Expanded(child: genderButton('ذكر')), const SizedBox(width: 10), Expanded(child: genderButton('أنثى'))]);
 

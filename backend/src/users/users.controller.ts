@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Patch,
   Post,
   Req,
   UnauthorizedException,
@@ -11,6 +12,7 @@ import { Public } from '../auth/public.decorator';
 import { extractBearerToken } from '../common/extract-bearer-token';
 import { FirebaseTokenService } from '../firebase/firebase-token.service';
 import { RegisterUserDto } from './dto/register-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
 @Controller('users')
@@ -43,5 +45,13 @@ export class UsersController {
   @Get('me')
   me(@Req() req: Request) {
     return req.user;
+  }
+
+  // Lets a signed-in user (any role) edit their own name/phone/birthDate/
+  // gender — the "personal information" patients couldn't view or edit
+  // before this endpoint existed.
+  @Patch('me')
+  updateMe(@Req() req: Request, @Body() dto: UpdateUserDto) {
+    return this.usersService.updateSelf(req.user!.id, dto);
   }
 }

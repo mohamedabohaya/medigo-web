@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Gender, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -20,9 +20,16 @@ export class UsersService {
     phone?: string;
     email?: string;
     role?: Role;
+    birthDate?: string;
+    gender?: Gender;
   }) {
+    const { birthDate, ...rest } = params;
     return this.prisma.user.create({
-      data: { role: Role.PATIENT, ...params },
+      data: {
+        role: Role.PATIENT,
+        ...rest,
+        birthDate: birthDate ? new Date(birthDate) : undefined,
+      },
     });
   }
 
@@ -36,9 +43,31 @@ export class UsersService {
     email?: string;
     name: string;
     phone?: string;
+    birthDate?: string;
+    gender?: Gender;
   }) {
     const existing = await this.findByFirebaseUid(params.firebaseUid);
     if (existing) return existing;
     return this.createForFirebaseUser(params);
+  }
+
+  // Backs PATCH /users/me — a patient editing their own profile.
+  updateSelf(
+    userId: string,
+    params: {
+      name?: string;
+      phone?: string;
+      birthDate?: string;
+      gender?: Gender;
+    },
+  ) {
+    const { birthDate, ...rest } = params;
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...rest,
+        birthDate: birthDate ? new Date(birthDate) : undefined,
+      },
+    });
   }
 }

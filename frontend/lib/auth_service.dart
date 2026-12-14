@@ -13,6 +13,8 @@ class AuthService {
     required String password,
     required String name,
     String? phone,
+    String? birthDate,
+    String? gender,
   }) async {
     await FirebaseAuth.instance.createUserWithEmailAndPassword(
       email: email,
@@ -20,7 +22,12 @@ class AuthService {
     );
     // The new Firebase account has no Postgres row yet — this is what
     // creates it (role defaults to PATIENT on the backend).
-    await ApiClient.registerUser(name: name, phone: phone);
+    await ApiClient.registerUser(
+      name: name,
+      phone: phone,
+      birthDate: birthDate,
+      gender: gender,
+    );
   }
 
   /// Creates the Firebase account only — no `/users/register` call, since

@@ -20,7 +20,7 @@ class DoctorAuthScreen extends StatefulWidget {
 }
 
 class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
-  bool isRegistering = true;
+  bool isRegistering = false;
   bool loading = false;
   String? error;
 
@@ -132,7 +132,7 @@ class _DoctorAuthScreenState extends State<DoctorAuthScreen> {
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
-                          isRegistering ? 'التالي: بيانات الطلب' : 'دخول',
+                          isRegistering ? 'التالي' : 'دخول',
                           style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.w700),
                         ),
                 ),

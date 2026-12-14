@@ -51,11 +51,32 @@ class ApiClient {
   static Future<Map<String, dynamic>> registerUser({
     required String name,
     String? phone,
+    String? birthDate,
+    String? gender, // MALE | FEMALE
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/users/register'),
       headers: await _authHeaders(contentType: true),
-      body: jsonEncode({'name': name, if (phone != null) 'phone': phone}),
+      body: jsonEncode({
+        'name': name,
+        if (phone != null) 'phone': phone,
+        if (birthDate != null && birthDate.isNotEmpty) 'birthDate': birthDate,
+        if (gender != null && gender.isNotEmpty) 'gender': gender,
+      }),
+    );
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// PATCH /users/me — edit the signed-in user's own name/phone/birthDate/
+  /// gender (any role — used today by the patient profile screen).
+  static Future<Map<String, dynamic>> updateCurrentUser(
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/users/me'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode(data),
     );
     _checkOk(response);
     return jsonDecode(response.body) as Map<String, dynamic>;
@@ -150,6 +171,36 @@ class ApiClient {
     );
     _checkOk(response);
     return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /appointments/me — the signed-in patient's own bookings.
+  static Future<List<Map<String, dynamic>>> listMyAppointmentsAsPatient({
+    int pageSize = 50,
+  }) async {
+    final uri = Uri.parse('$baseUrl/appointments/me')
+        .replace(queryParameters: {'pageSize': '$pageSize'});
+    final response = await http.get(uri, headers: await _authHeaders());
+    _checkOk(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return (body['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  /// POST /ratings — the patient rating a DONE appointment's doctor.
+  static Future<void> rateAppointment({
+    required String appointmentId,
+    required int score,
+    String? comment,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/ratings'),
+      headers: await _authHeaders(contentType: true),
+      body: jsonEncode({
+        'appointmentId': appointmentId,
+        'score': score,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      }),
+    );
+    _checkOk(response);
   }
 
   /// GET /appointments/doctor/me — the signed-in doctor's own bookings.
@@ -280,6 +331,11 @@ class ApiClient {
     String? licenseNo,
     String? experienceYears,
     String? currentWork,
+    String? personalPhoto,
+    String? nationalIdPhoto,
+    String? graduationCertificate,
+    String? licensePhoto,
+    String? experienceCertificate,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/doctor-requests'),
@@ -295,6 +351,11 @@ class ApiClient {
         if (licenseNo != null && licenseNo.isNotEmpty) 'licenseNo': licenseNo,
         if (experienceYears != null && experienceYears.isNotEmpty) 'experienceYears': experienceYears,
         if (currentWork != null && currentWork.isNotEmpty) 'currentWork': currentWork,
+        if (personalPhoto != null) 'personalPhoto': personalPhoto,
+        if (nationalIdPhoto != null) 'nationalIdPhoto': nationalIdPhoto,
+        if (graduationCertificate != null) 'graduationCertificate': graduationCertificate,
+        if (licensePhoto != null) 'licensePhoto': licensePhoto,
+        if (experienceCertificate != null) 'experienceCertificate': experienceCertificate,
       }),
     );
     _checkOk(response);

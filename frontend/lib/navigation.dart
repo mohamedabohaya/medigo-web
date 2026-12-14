@@ -29,7 +29,7 @@ class _MainNavigationState extends State<MainNavigation> {
 
   static const _destinations = [
     (icon: Icons.home, label: 'الرئيسية'),
-    (icon: Icons.calendar_today, label: 'مواعيدي'),
+    (icon: Icons.calendar_today, label: 'معاملاتي'),
     (icon: Icons.person, label: 'حسابي'),
   ];
 

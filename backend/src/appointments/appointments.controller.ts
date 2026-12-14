@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -47,5 +48,13 @@ export class AppointmentsController {
   @Patch(':id/done')
   markDone(@Req() req: Request, @Param('id') id: string) {
     return this.appointmentsService.markDone(req.user!.id, id);
+  }
+
+  // The Delete in CRUD — an admin hard-deleting an appointment record.
+  // Distinct from cancel (a status flag the patient/doctor set themselves).
+  @Roles(Role.ADMIN)
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.appointmentsService.remove(id);
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Body, Req } from '@nestjs/common';
+import { Controller, Delete, Get, Patch, Body, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -20,5 +20,12 @@ export class UsersController {
   @Patch('me')
   updateMe(@Req() req: Request, @Body() dto: UpdateUserDto) {
     return this.usersService.updateSelf(req.user!.id, dto);
+  }
+
+  // The Delete in CRUD — a real self-service account deletion, not just
+  // a sign-out.
+  @Delete('me')
+  deleteMe(@Req() req: Request) {
+    return this.usersService.deleteSelf(req.user!.id);
   }
 }

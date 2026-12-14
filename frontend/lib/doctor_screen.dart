@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api_client.dart';
@@ -25,6 +26,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   final TextEditingController search = TextEditingController();
   final Set<String> selectedFilters = {};
   String searchText = '';
+  Timer? _debounce;
   late Future<List<Map<String, dynamic>>> doctorsFuture;
 
   @override
@@ -33,10 +35,23 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     doctorsFuture = fetchDoctors();
   }
 
+  // Real server-side keyword search (requirement 8) — debounced so each
+  // keystroke doesn't fire its own request.
+  void onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      setState(() {
+        searchText = value.trim();
+        doctorsFuture = fetchDoctors();
+      });
+    });
+  }
+
   Future<List<Map<String, dynamic>>> fetchDoctors() async {
     final result = await ApiClient.searchDoctors(
       specialty: widget.specialty,
       serviceType: widget.serviceType,
+      q: searchText.isEmpty ? null : searchText,
     );
     return adaptDoctorList(result['items'] as List<dynamic>);
   }
@@ -55,6 +70,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     search.dispose();
     super.dispose();
   }
@@ -78,7 +94,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                 child: TextField(
                   controller: search,
-                  onChanged: (v) => setState(() => searchText = v.trim()),
+                  onChanged: onSearchChanged,
                   decoration: InputDecoration(
                     hintText: 'ابحث باسم الدكتور',
                     prefixIcon: const Icon(Icons.search),
@@ -114,12 +130,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                       );
                     }
 
-                    var doctors = (snapshot.data ?? []).where((d) {
-                      if (searchText.isEmpty) return true;
-                      final name =
-                          (d['name'] ?? d['fullName'] ?? '').toString();
-                      return name.contains(searchText);
-                    }).toList();
+                    var doctors = List<Map<String, dynamic>>.from(
+                        snapshot.data ?? []);
 
                     doctors.sort((a, b) {
                       num parseNum(dynamic v) =>

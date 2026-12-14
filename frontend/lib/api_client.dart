@@ -60,6 +60,7 @@ class ApiClient {
     String? serviceType, // clinic | home | phone
     String? sort, // price | ratingAvg
     String order = 'asc',
+    String? q,
     int page = 1,
     int pageSize = 50,
   }) async {
@@ -71,6 +72,7 @@ class ApiClient {
       if (serviceType != null && serviceType.isNotEmpty)
         'serviceType': serviceType,
       if (sort != null && sort.isNotEmpty) 'sort': sort,
+      if (q != null && q.isNotEmpty) 'q': q,
     };
     final uri = Uri.parse('$baseUrl/doctors').replace(queryParameters: params);
     final response = await http.get(uri);
@@ -204,12 +206,18 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  /// GET /appointments/me — the signed-in patient's own bookings.
+  /// GET /appointments/me — the signed-in patient's own bookings. `status`
+  /// is a real server-side filter (requirement 8), not a client-side one.
   static Future<List<Map<String, dynamic>>> listMyAppointmentsAsPatient({
     int pageSize = 50,
+    String? status,
   }) async {
-    final uri = Uri.parse('$baseUrl/appointments/me')
-        .replace(queryParameters: {'pageSize': '$pageSize'});
+    final uri = Uri.parse('$baseUrl/appointments/me').replace(
+      queryParameters: {
+        'pageSize': '$pageSize',
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
     final response = await http.get(uri, headers: await _authHeaders());
     _checkOk(response);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -234,16 +242,56 @@ class ApiClient {
     _checkOk(response);
   }
 
+  /// GET /ratings — a doctor's public reviews, paginated (requirement 8).
+  static Future<Map<String, dynamic>> listRatings({
+    required String doctorId,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final uri = Uri.parse('$baseUrl/ratings').replace(queryParameters: {
+      'doctorId': doctorId,
+      'page': '$page',
+      'pageSize': '$pageSize',
+    });
+    final response = await http.get(uri);
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// DELETE /ratings/:id — admin-only removal of an inappropriate review.
+  static Future<void> deleteRating(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/ratings/$id'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+  }
+
   /// GET /appointments/doctor/me — the signed-in doctor's own bookings.
+  /// `status` is a real server-side filter (requirement 8).
   static Future<List<Map<String, dynamic>>> listMyAppointmentsAsDoctor({
     int pageSize = 50,
+    String? status,
   }) async {
-    final uri = Uri.parse('$baseUrl/appointments/doctor/me')
-        .replace(queryParameters: {'pageSize': '$pageSize'});
+    final uri = Uri.parse('$baseUrl/appointments/doctor/me').replace(
+      queryParameters: {
+        'pageSize': '$pageSize',
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
     final response = await http.get(uri, headers: await _authHeaders());
     _checkOk(response);
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     return (body['items'] as List).cast<Map<String, dynamic>>();
+  }
+
+  /// DELETE /appointments/:id — admin-only hard delete.
+  static Future<void> deleteAppointment(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/appointments/$id'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
   }
 
   /// PATCH /appointments/:id/done — doctor marks a visit complete.
@@ -268,13 +316,19 @@ class ApiClient {
 
   /// GET /questions/doctor/me — questions matching the signed-in doctor's
   /// specialty; any doctor of that specialty can see and answer them.
-  static Future<List<Map<String, dynamic>>> getDoctorQuestions() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/questions/doctor/me'),
-      headers: await _authHeaders(),
+  /// `status` is a real server-side filter (requirement 8).
+  static Future<List<Map<String, dynamic>>> getDoctorQuestions({
+    String? status,
+  }) async {
+    final uri = Uri.parse('$baseUrl/questions/doctor/me').replace(
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
     );
+    final response = await http.get(uri, headers: await _authHeaders());
     _checkOk(response);
-    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return (body['items'] as List).cast<Map<String, dynamic>>();
   }
 
   /// POST /questions/:id/answer
@@ -283,6 +337,16 @@ class ApiClient {
       Uri.parse('$baseUrl/questions/$id/answer'),
       headers: await _authHeaders(contentType: true),
       body: jsonEncode({'answer': answer}),
+    );
+    _checkOk(response);
+  }
+
+  /// DELETE /questions/:id — the asking patient withdrawing their own
+  /// question.
+  static Future<void> deleteQuestion(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/questions/$id'),
+      headers: await _authHeaders(),
     );
     _checkOk(response);
   }
@@ -319,14 +383,83 @@ class ApiClient {
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
-  /// GET /admin/doctor-requests — pending doctor applications.
-  static Future<List<Map<String, dynamic>>> getPendingDoctorRequests() async {
-    final response = await http.get(
-      Uri.parse('$baseUrl/admin/doctor-requests'),
+  /// GET /admin/doctor-requests — real search/filter/sort/pagination
+  /// (requirement 8), not a hardcoded top-50 of only pending requests.
+  /// Returns the raw `{items, total, page, pageSize}` the backend sends.
+  static Future<Map<String, dynamic>> listDoctorRequests({
+    String status = 'pending',
+    String? q,
+    String sort = 'createdAt',
+    String order = 'desc',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final uri = Uri.parse('$baseUrl/admin/doctor-requests').replace(
+      queryParameters: {
+        'status': status,
+        'sort': sort,
+        'order': order,
+        'page': '$page',
+        'pageSize': '$pageSize',
+        if (q != null && q.isNotEmpty) 'q': q,
+      },
+    );
+    final response = await http.get(uri, headers: await _authHeaders());
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// DELETE /admin/doctor-requests/:id — removes the application record
+  /// entirely (distinct from reject, which keeps it marked rejected).
+  static Future<void> deleteDoctorRequest(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/admin/doctor-requests/$id'),
       headers: await _authHeaders(),
     );
     _checkOk(response);
-    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
+  }
+
+  /// GET /admin/users — real search/filter/sort/pagination (requirement 8).
+  static Future<Map<String, dynamic>> listAdminUsers({
+    String? role, // PATIENT | DOCTOR | ADMIN
+    String? q,
+    String sort = 'createdAt',
+    String order = 'desc',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final uri = Uri.parse('$baseUrl/admin/users').replace(
+      queryParameters: {
+        'sort': sort,
+        'order': order,
+        'page': '$page',
+        'pageSize': '$pageSize',
+        if (role != null && role.isNotEmpty) 'role': role,
+        if (q != null && q.isNotEmpty) 'q': q,
+      },
+    );
+    final response = await http.get(uri, headers: await _authHeaders());
+    _checkOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// DELETE /admin/users/:id — admin removing an account. The backend
+  /// refuses (409) when the account has real history attached.
+  static Future<void> deleteAdminUser(String id) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/admin/users/$id'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
+  }
+
+  /// DELETE /users/me — a real self-service account deletion.
+  static Future<void> deleteMyAccount() async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/users/me'),
+      headers: await _authHeaders(),
+    );
+    _checkOk(response);
   }
 
   /// POST /admin/doctor-requests/bulk-approve — the spec's required bulk

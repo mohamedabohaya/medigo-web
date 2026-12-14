@@ -341,6 +341,27 @@ class AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
+  Future<void> deleteQuestion(String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('حذف السؤال'),
+        content: const Text('هل تريد حذف هذا السؤال نهائياً؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ApiClient.deleteQuestion(id);
+    reload();
+  }
+
   Widget questionCard(Map<String, dynamic> item) {
     final status = item['status']?.toString() ?? 'waiting';
     final answer = item['answer']?.toString() ?? '';
@@ -363,6 +384,11 @@ class AppointmentsScreenState extends State<AppointmentsScreen> {
             status == 'answered'
                 ? const Icon(Icons.check_circle, color: Colors.green)
                 : const Text('بانتظار الرد', style: TextStyle(color: Colors.orange)),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+              tooltip: 'حذف السؤال',
+              onPressed: () => deleteQuestion(item['id'].toString()),
+            ),
           ],
         ),
         const SizedBox(height: 8),

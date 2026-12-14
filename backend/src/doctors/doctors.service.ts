@@ -98,6 +98,14 @@ export class DoctorsService {
     if (query.serviceType) {
       where[SERVICE_TYPE_FIELD[query.serviceType]] = true;
     }
+    if (query.q) {
+      where.OR = [
+        { specialty: { contains: query.q, mode: 'insensitive' } },
+        { displayName: { contains: query.q, mode: 'insensitive' } },
+        { clinicName: { contains: query.q, mode: 'insensitive' } },
+        { user: { name: { contains: query.q, mode: 'insensitive' } } },
+      ];
+    }
 
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;

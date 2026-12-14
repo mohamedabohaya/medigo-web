@@ -9,6 +9,13 @@ type SortableField = (typeof SORTABLE_FIELDS)[number];
 // done as real Prisma `where`/`orderBy`/`skip`/`take`, not a client-side
 // filter over an unbounded result set (the gap flagged in the analysis doc).
 export class SearchDoctorsDto {
+  // Free-text match against the doctor's name, display name, specialty,
+  // and clinic name — the keyword-search part of requirement 8, done as
+  // a real Prisma `OR`/`contains` query, not a client-side filter.
+  @IsOptional()
+  @IsString()
+  q?: string;
+
   @IsOptional()
   @IsString()
   specialty?: string;

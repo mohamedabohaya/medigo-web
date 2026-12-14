@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
 import 'doctor_adapter.dart';
@@ -25,6 +26,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   Future<List<Map<String, dynamic>>>? questionsFuture;
   bool loading = true;
   String transactionFilter = '3';
+  String? questionStatusFilter;
 
   String get doctorId => profile?['id']?.toString() ?? '';
   String get doctorName => profile?['name']?.toString() ?? 'الطبيب';
@@ -68,8 +70,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
   }
 
   void refreshQuestions() {
-    questionsFuture =
-        ApiClient.getDoctorQuestions().then(adaptQuestionListForDoctor);
+    questionsFuture = ApiClient.getDoctorQuestions(status: questionStatusFilter)
+        .then(adaptQuestionListForDoctor);
     if (mounted) setState(() {});
   }
 
@@ -199,11 +201,33 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           const SizedBox(height: 14),
           bookingsCountCard(),
           const SizedBox(height: 14),
+          earningsCard(),
+          const SizedBox(height: 14),
+          appointmentsStatusChart(),
+          const SizedBox(height: 18),
           sectionTitle('أحدث 5 حجوزات'),
           const SizedBox(height: 10),
           appointmentsList(limit: 5),
           const SizedBox(height: 18),
-          sectionTitle('أسئلة المرضى'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              sectionTitle('أسئلة المرضى'),
+              DropdownButton<String?>(
+                value: questionStatusFilter,
+                hint: const Text('الكل'),
+                items: const [
+                  DropdownMenuItem(value: null, child: Text('الكل')),
+                  DropdownMenuItem(value: 'waiting', child: Text('بانتظار الرد')),
+                  DropdownMenuItem(value: 'answered', child: Text('تمت الإجابة')),
+                ],
+                onChanged: (v) {
+                  questionStatusFilter = v;
+                  refreshQuestions();
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           questionsList(),
         ],
@@ -287,6 +311,119 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
         ),
       ),
     ]);
+  }
+
+  // totalEarnings is computed server-side (DashboardService) but was never
+  // shown anywhere in this screen — the smaller gap flagged alongside the
+  // missing charts.
+  Widget earningsCard() {
+    final earningsRaw = dashboardStats?['totalEarnings'] ?? 0;
+    final earnings = double.tryParse(earningsRaw.toString()) ?? 0;
+    return statCard(
+      'إجمالي الأرباح',
+      earnings == 0 ? '-' : '${earnings.toStringAsFixed(0)} شيكل',
+      Icons.payments,
+    );
+  }
+
+  // Requirement 11: a real chart built from the backend's own
+  // appointmentsByStatus aggregate, not another plain-text tile.
+  Widget appointmentsStatusChart() {
+    final byStatus =
+        dashboardStats?['appointmentsByStatus'] as Map<String, dynamic>?;
+    if (byStatus == null || byStatus.isEmpty) {
+      return emptyHint('لا توجد بيانات كافية لعرض الرسم البياني بعد.');
+    }
+
+    final labels = {
+      'PENDING': 'قيد الانتظار',
+      'CONFIRMED': 'مؤكد',
+      'DONE': 'منجز',
+      'CANCELLED': 'ملغي',
+    };
+    final colors = {
+      'PENDING': Colors.orange,
+      'CONFIRMED': Colors.blue,
+      'DONE': Colors.green,
+      'CANCELLED': Colors.red,
+    };
+
+    final sections = <PieChartSectionData>[];
+    double total = 0;
+    byStatus.forEach((key, value) {
+      final v = (num.tryParse(value.toString()) ?? 0).toDouble();
+      total += v;
+    });
+    if (total == 0) {
+      return emptyHint('لا توجد بيانات كافية لعرض الرسم البياني بعد.');
+    }
+    byStatus.forEach((key, value) {
+      final v = (num.tryParse(value.toString()) ?? 0).toDouble();
+      if (v <= 0) return;
+      sections.add(PieChartSectionData(
+        value: v,
+        color: colors[key] ?? Colors.grey,
+        title: '${(v / total * 100).round()}%',
+        radius: 56,
+        titleStyle: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+      ));
+    });
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('الحجوزات حسب الحالة',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 160,
+            child: Row(
+              children: [
+                Expanded(
+                  child: PieChart(
+                    PieChartData(sections: sections, centerSpaceRadius: 30),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: byStatus.keys.map((key) {
+                      final v = (num.tryParse(byStatus[key].toString()) ?? 0);
+                      if (v <= 0) return const SizedBox();
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: colors[key] ?? Colors.grey,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text('${labels[key] ?? key}: ${v.toInt()}',
+                                style: const TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget statCard(String title, String value, IconData icon) {

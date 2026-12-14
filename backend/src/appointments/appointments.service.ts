@@ -131,17 +131,36 @@ export class AppointmentsService {
     });
   }
 
+  // The Delete in CRUD — an admin hard-deleting an appointment (e.g. test
+  // data, or a duplicate). Its own Transaction/Rating rows have no other
+  // owner, so they're removed first in the same transaction; nothing else
+  // in the schema references an Appointment's id.
+  async remove(id: string) {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id },
+    });
+    if (!appointment) throw new NotFoundException('Appointment not found');
+
+    await this.prisma.$transaction([
+      this.prisma.rating.deleteMany({ where: { appointmentId: id } }),
+      this.prisma.transaction.deleteMany({ where: { appointmentId: id } }),
+      this.prisma.appointment.delete({ where: { id } }),
+    ]);
+    return { id };
+  }
+
   private async paginate(
     where: { patientId?: string; doctorId?: string },
     query: ListAppointmentsDto,
   ) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 10;
+    const fullWhere = query.status ? { ...where, status: query.status } : where;
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.appointment.findMany({
-        where,
-        orderBy: { scheduledAt: 'desc' },
+        where: fullWhere,
+        orderBy: { [query.sort ?? 'scheduledAt']: query.order ?? 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: {
@@ -153,7 +172,7 @@ export class AppointmentsService {
           rating: true,
         },
       }),
-      this.prisma.appointment.count({ where }),
+      this.prisma.appointment.count({ where: fullWhere }),
     ]);
 
     return { items, total, page, pageSize };

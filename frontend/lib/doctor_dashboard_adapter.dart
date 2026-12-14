@@ -78,6 +78,10 @@ Map<String, dynamic> adaptAppointmentForPatient(Map<String, dynamic> api) {
   final createdAt = DateTime.tryParse(api['createdAt']?.toString() ?? '');
   final doctor = api['doctor'] as Map?;
   final rating = api['rating'] as Map?;
+  final doctorDisplayName = (doctor?['displayName'] as String?)?.trim();
+  final doctorName = (doctorDisplayName != null && doctorDisplayName.isNotEmpty)
+      ? doctorDisplayName
+      : ((doctor?['user'] as Map?)?['name'] ?? 'دكتور');
 
   final clinicAddressParts = [
     doctor?['clinicStreet'],
@@ -94,7 +98,7 @@ Map<String, dynamic> adaptAppointmentForPatient(Map<String, dynamic> api) {
   return {
     'id': api['id'],
     'doctorId': api['doctorId'],
-    'doctorName': (doctor?['user'] as Map?)?['name'] ?? 'دكتور',
+    'doctorName': doctorName,
     'doctorSpecialty': doctor?['specialty'] ?? 'تخصص عام',
     'serviceType': _serviceTypeToLegacy[api['serviceType']] ?? 'clinic',
     'status': _statusToLegacy[api['status']] ?? 'booked',

@@ -36,7 +36,11 @@ Future<Widget?> resolveFirebaseSignedInDestination() async {
         await ApiClient.getOwnDoctorProfile();
         return const DoctorDashboardScreen();
       } catch (_) {
-        return const DoctorProfileSetupScreen();
+        // No profile yet means this is the first resolve right after an
+        // admin approved the application — show the "accepted" screen
+        // before sending them to set up their profile. Once the profile
+        // is saved, later sign-ins hit the branch above instead.
+        return const DoctorApprovedScreen();
       }
     }
     return null;

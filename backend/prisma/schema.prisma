@@ -66,6 +66,10 @@ model DoctorProfile {
   specialty    String
   subSpecialty String?
   bio          String?
+  // The name patients see (home page, doctor details, appointments) —
+  // separate from User.name, which stays the application's legal name
+  // shown only in the admin dashboard. Falls back to User.name until set.
+  displayName  String?
   // Clinic-visit price — the original single price field, kept as the
   // fallback the other two service prices default to when not set.
   price             Decimal  @db.Decimal(10, 2)

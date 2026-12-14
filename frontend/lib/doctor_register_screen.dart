@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -52,7 +51,7 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
     );
     if (picked == null) return;
 
-    final bytes = await File(picked.path).readAsBytes();
+    final bytes = await picked.readAsBytes();
     if (bytes.length > 100 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -159,7 +158,7 @@ class _DoctorRegisterScreenState extends State<DoctorRegisterScreen> {
                 documentTile('صورة الهوية / جواز السفر', nationalIdPhoto, (v) => setState(() => nationalIdPhoto = v)),
                 documentTile('شهادة التخرج', graduationCertificate, (v) => setState(() => graduationCertificate = v)),
                 documentTile('ترخيص مزاولة المهنة', licensePhoto, (v) => setState(() => licensePhoto = v)),
-                documentTile('شهادات الخبرة (اختياري)', experienceCertificate, (v) => setState(() => experienceCertificate = v), required: false),
+                documentTile('شهادات الخبرة', experienceCertificate, (v) => setState(() => experienceCertificate = v), required: false),
               ]),
               const SizedBox(height: 30),
               SizedBox(

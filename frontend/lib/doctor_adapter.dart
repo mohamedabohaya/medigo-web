@@ -11,10 +11,15 @@ Map<String, dynamic> adaptDoctorProfile(Map<String, dynamic> api) {
     api['clinicCity'],
   ].whereType<String>().where((s) => s.trim().isNotEmpty).toList();
 
+  final displayName = (api['displayName'] as String?)?.trim();
+  final name = (displayName != null && displayName.isNotEmpty)
+      ? displayName
+      : ((api['user'] as Map?)?['name'] ?? 'دكتور');
+
   return {
     'id': api['id'],
     'doctorId': api['id'],
-    'name': (api['user'] as Map?)?['name'] ?? 'دكتور',
+    'name': name,
     'mainSpecialty': api['specialty'] ?? '',
     'subSpecialties': api['subSpecialty'] ?? '',
     'about': api['bio'] ?? '',

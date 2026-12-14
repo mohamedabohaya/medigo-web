@@ -13,7 +13,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   TextEditingController name = TextEditingController();
-  TextEditingController phone = TextEditingController();
   TextEditingController email = TextEditingController();
   TextEditingController date = TextEditingController();
 
@@ -32,7 +31,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final user = await ApiClient.getCurrentUser();
       name.text = user['name']?.toString() ?? '';
-      phone.text = user['phone']?.toString() ?? '';
       email.text = user['email']?.toString() ?? '';
       final birthDate = user['birthDate']?.toString();
       date.text = birthDate == null ? '' : birthDate.split('T').first;
@@ -63,7 +61,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await ApiClient.updateCurrentUser({
         'name': name.text.trim(),
-        if (phone.text.trim().isNotEmpty) 'phone': phone.text.trim(),
         if (date.text.trim().isNotEmpty) 'birthDate': date.text.trim(),
         'gender': gender,
       });
@@ -91,7 +88,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     name.dispose();
-    phone.dispose();
     email.dispose();
     date.dispose();
     super.dispose();
@@ -140,7 +136,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: 'البيانات الشخصية',
                     children: [
                       buildField('الاسم', name, Icons.person, readOnly: !isEditing),
-                      buildField('الهاتف', phone, Icons.phone, readOnly: !isEditing),
                       buildField('الإيميل', email, Icons.email, readOnly: true),
                       buildField(
                         'تاريخ الميلاد',

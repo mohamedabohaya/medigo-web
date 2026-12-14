@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -359,7 +358,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
         Text(
           callType == 'video'
               ? 'سيتم إرسال رابط اللقاء على الرقم المدون في الاستشارة الهاتفية مع التأكيد'
-              : 'سيتم الاتصال على الرقم المدون في الاستشارة الهاتفية',
+              : 'سيتم التواصل على الرقم المدون في الاستشارة الهاتفية',
           style: const TextStyle(fontSize: 15, color: Colors.grey),
           textAlign: TextAlign.center,
         ),
@@ -425,7 +424,7 @@ class _PhoneConsultationPageState extends State<PhoneConsultationPage> {
 
     if (picked == null) return;
 
-    final bytes = await File(picked.path).readAsBytes();
+    final bytes = await picked.readAsBytes();
     if (bytes.length > 700 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

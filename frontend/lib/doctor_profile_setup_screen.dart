@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
@@ -111,6 +110,15 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
 
       final imgs = p['clinicImages'];
       if (imgs is List) clinicImages = imgs.map((e) => e.toString()).toList();
+    } else {
+      // First-time setup: default the patient-facing name to the
+      // applicant's legal name, same as every other doctor's starting
+      // point — the doctor can still change it before saving.
+      ApiClient.getCurrentUser().then((me) {
+        if (!mounted || name.text.trim().isNotEmpty) return;
+        final n = me['name']?.toString() ?? '';
+        if (n.isNotEmpty) setState(() => name.text = n);
+      }).catchError((_) {});
     }
   }
 
@@ -148,7 +156,7 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
     );
     if (picked == null) return null;
 
-    final bytes = await File(picked.path).readAsBytes();
+    final bytes = await picked.readAsBytes();
     if (bytes.length > maxKb * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -208,6 +216,7 @@ class _DoctorProfileSetupScreenState extends State<DoctorProfileSetupScreen> {
         : price.text.trim();
 
     final apiData = {
+      if (name.text.trim().isNotEmpty) 'displayName': name.text.trim(),
       'specialty': mainSpecialty.text.trim(),
       if (subSpecialties.text.trim().isNotEmpty) 'subSpecialty': subSpecialties.text.trim(),
       if (about.text.trim().isNotEmpty) 'bio': about.text.trim(),

@@ -20,6 +20,18 @@ class _DoctorApprovedScreenState extends State<DoctorApprovedScreen> {
   Future<void> goNext() async {
     setState(() => loading = true);
     try {
+      // Real Firebase/API flow (doctorId and phone are both null): the
+      // caller already knows there's no profile yet, so just go set one up.
+      if (widget.doctorId == null && (widget.phone ?? '').isEmpty) {
+        if (!mounted) return;
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const DoctorProfileSetupScreen()),
+          (route) => false,
+        );
+        return;
+      }
+
       if ((widget.phone ?? '').isNotEmpty) {
         await SessionManager.saveDoctorLogin(
           phone: widget.phone!,

@@ -12,10 +12,10 @@ class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
 
   @override
-  State<AppointmentsScreen> createState() => _AppointmentsScreenState();
+  State<AppointmentsScreen> createState() => AppointmentsScreenState();
 }
 
-class _AppointmentsScreenState extends State<AppointmentsScreen> {
+class AppointmentsScreenState extends State<AppointmentsScreen> {
   late Future<List<Map<String, dynamic>>> itemsFuture;
 
   @override
@@ -25,9 +25,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   }
 
   Future<List<Map<String, dynamic>>> loadItems() async {
+    // Fetched independently: a failure fetching one (e.g. a transient
+    // Firestore error on the questions side) shouldn't blank out the
+    // appointments the other call already got back, and vice versa.
     final results = await Future.wait([
-      ApiClient.listMyAppointmentsAsPatient(),
-      ApiClient.getMyQuestions(),
+      ApiClient.listMyAppointmentsAsPatient().catchError((_) => <Map<String, dynamic>>[]),
+      ApiClient.getMyQuestions().catchError((_) => <Map<String, dynamic>>[]),
     ]);
 
     final appointments = adaptAppointmentListForPatient(results[0])
@@ -59,7 +62,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return null;
   }
 
-  void reload() => setState(() => itemsFuture = loadItems());
+  void reload() => setState(() {
+        itemsFuture = loadItems();
+      });
 
   Future<void> cancelAppointment(String id) async {
     final ok = await showDialog<bool>(
@@ -77,9 +82,20 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       ),
     );
 
-    if (ok == true) {
+    if (ok != true) return;
+
+    try {
       await ApiClient.cancelAppointment(id);
+      if (!mounted) return;
       reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إلغاء الحجز')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر إلغاء الحجز: $e')),
+      );
     }
   }
 
@@ -118,11 +134,17 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final appointmentId = item['id']?.toString() ?? '';
     if (appointmentId.isEmpty) return;
 
-    await ApiClient.rateAppointment(appointmentId: appointmentId, score: rating);
-
-    if (!mounted) return;
-    reload();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال التقييم')));
+    try {
+      await ApiClient.rateAppointment(appointmentId: appointmentId, score: rating);
+      if (!mounted) return;
+      reload();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال التقييم')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر إرسال التقييم: $e')),
+      );
+    }
   }
 
   @override
@@ -172,16 +194,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           if (item['recordType'] == 'question') {
                             return questionCard(item);
                           }
-                          return GestureDetector(
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
-                              );
-                              reload();
-                            },
-                            child: appointmentCard(item),
-                          );
+                          return appointmentCard(item);
                         },
                       );
                     },
@@ -206,12 +219,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final appointmentDate = item['appointmentDate']?.toString() ?? '';
     final appointmentTime = item['date']?.toString() ?? 'لم يحدد';
 
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
-      ),
-      child: Container(
+    // No card-wide tap-to-open-details gesture here: nesting it around
+    // the cancel button and rating stars below made taps on those land
+    // on whichever GestureDetector won the gesture arena instead of
+    // reliably calling cancelAppointment/rateAppointment. Each action
+    // already has its own explicit button ("عرض التفاصيل" included).
+    return Container(
         margin: const EdgeInsets.only(bottom: 15),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -239,24 +252,33 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ),
             ),
             const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.blue.shade100,
-                    child: const Icon(Icons.person, color: Colors.blue),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(doctorName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 5),
-                      Text(specialty, style: const TextStyle(color: Colors.grey, fontSize: 16)),
-                    ]),
-                  ),
-                ],
+            InkWell(
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
+                );
+                reload();
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Colors.blue.shade100,
+                      child: const Icon(Icons.person, color: Colors.blue),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(doctorName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 5),
+                        Text(specialty, style: const TextStyle(color: Colors.grey, fontSize: 16)),
+                      ]),
+                    ),
+                  ],
+                ),
               ),
             ),
             Padding(
@@ -276,10 +298,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     child: GestureDetector(
                       onTap: status == 'booked'
                           ? () => cancelAppointment(item['id'].toString())
-                          : () => Navigator.push(
+                          : () async {
+                              await Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => PatientBookingDetailsScreen(item: item)),
-                              ),
+                              );
+                              reload();
+                            },
                       child: button(
                         status == 'booked' ? 'إلغاء' : 'عرض التفاصيل',
                         status == 'booked' ? Colors.red.shade50 : Colors.grey.shade100,
@@ -313,7 +338,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               ),
           ],
         ),
-      ),
     );
   }
 

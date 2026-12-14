@@ -14,6 +14,7 @@ class MainNavigation extends StatefulWidget {
 
 class _MainNavigationState extends State<MainNavigation> {
   late int currentIndex;
+  final _appointmentsKey = GlobalKey<AppointmentsScreenState>();
 
   @override
   void initState() {
@@ -21,11 +22,21 @@ class _MainNavigationState extends State<MainNavigation> {
     currentIndex = widget.initialIndex;
   }
 
-  final List<Widget> screens = [
+  late final List<Widget> screens = [
     const HomePage(),
-    const AppointmentsScreen(),
+    AppointmentsScreen(key: _appointmentsKey),
     const ProfileScreen(),
   ];
+
+  void _selectTab(int index) {
+    setState(() => currentIndex = index);
+    // The tabs live in an IndexedStack so switching back to معاملاتي
+    // doesn't rebuild it — without this it would keep showing whatever
+    // it last fetched, missing anything booked/cancelled/asked elsewhere.
+    if (index == 1) {
+      _appointmentsKey.currentState?.reload();
+    }
+  }
 
   static const _destinations = [
     (icon: Icons.home, label: 'الرئيسية'),
@@ -47,8 +58,7 @@ class _MainNavigationState extends State<MainNavigation> {
                 children: [
                   NavigationRail(
                     selectedIndex: currentIndex,
-                    onDestinationSelected: (i) =>
-                        setState(() => currentIndex = i),
+                    onDestinationSelected: _selectTab,
                     labelType: NavigationRailLabelType.all,
                     backgroundColor: Colors.white,
                     selectedIconTheme: const IconThemeData(color: Colors.blue),
@@ -74,7 +84,7 @@ class _MainNavigationState extends State<MainNavigation> {
                 selectedItemColor: Colors.blue,
                 unselectedItemColor: Colors.grey,
                 currentIndex: currentIndex,
-                onTap: (index) => setState(() => currentIndex = index),
+                onTap: _selectTab,
                 items: _destinations
                     .map((d) => BottomNavigationBarItem(
                         icon: Icon(d.icon), label: d.label))

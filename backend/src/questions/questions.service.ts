@@ -49,7 +49,11 @@ export class QuestionsService {
 
   // Any doctor of the matching specialty can pick up and answer a
   // question — patients ask a specialty, not a specific doctor (mirrors
-  // the original app's model).
+  // the original app's model). Once one of them answers it, it drops out
+  // of every *other* same-specialty doctor's list entirely — it only
+  // keeps showing up for the doctor who actually answered it (as their
+  // own answered history), so nobody sees "your answer" on a question
+  // someone else answered.
   async listForDoctorUser(doctorUserId: string) {
     const doctor = await this.prisma.doctorProfile.findUnique({
       where: { userId: doctorUserId },
@@ -61,7 +65,11 @@ export class QuestionsService {
       .where('specialty', '==', doctor.specialty)
       .orderBy('createdAt', 'desc')
       .get();
-    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter(
+        (q: any) => q.status !== 'answered' || q.answeredByDoctorId === doctor.id,
+      );
   }
 
   async answer(
